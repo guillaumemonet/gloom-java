@@ -7,24 +7,21 @@ repositories {
 }
 
 ext {
-    // LWJGL 3 « moderne » (GLFW + OpenGL + OpenAL) — port 2D fidèle (host.Display/Audio).
-    lwjglVersion = '3.3.4'
+    // LWJGL 3 : OpenAL pour le son (host.Audio). La fenêtre (GLFW + OpenGL) vient du kit, qui
+    // apporte lwjgl, lwjgl-glfw et lwjgl-opengl : même version que lui.
+    lwjglVersion = '3.3.6'
     // Natives Windows x64 (poste de dev). Ajouter d'autres classifiers si besoin.
     lwjglNatives = 'natives-windows'
     // (La vue 3D « Gloom Rebirth » / jMonkeyEngine vit dans le projet voisin ../../gloom-rebirth.)
 }
 
 dependencies {
+    // bibliothèque commune des portages (ports/amiga-port-kit) : la fenêtre du jeu (OpenGL calé
+    // sur l'écran, rendus net/lissé/scanlines/CRT, plein écran, manettes)
+    implementation 'fr.eloane.kit:kit-display-desktop:0.6.0'
+
     implementation platform("org.lwjgl:lwjgl-bom:$lwjglVersion")
-
-    implementation 'org.lwjgl:lwjgl'
-    implementation 'org.lwjgl:lwjgl-glfw'
-    implementation 'org.lwjgl:lwjgl-opengl'
     implementation 'org.lwjgl:lwjgl-openal'
-
-    runtimeOnly "org.lwjgl:lwjgl::$lwjglNatives"
-    runtimeOnly "org.lwjgl:lwjgl-glfw::$lwjglNatives"
-    runtimeOnly "org.lwjgl:lwjgl-opengl::$lwjglNatives"
     runtimeOnly "org.lwjgl:lwjgl-openal::$lwjglNatives"
 }
 
@@ -32,7 +29,9 @@ dependencies {
 sourceSets {
     main {
         java {
-            srcDirs = ['src']
+            // kit/ : le pont vers l'affichage du kit (gloom.kit), à part parce que le projet voisin
+            // ../gloom-rebirth compile src/ tel quel et ne dépend pas du kit.
+            srcDirs = ['src', 'kit']
         }
         // Les données du jeu viennent des disquettes (.adf, cf. gloom.boot). Seuls les incbin de
         // compilation de gloom.s (tables, sprites intégrés) sont embarqués, comme ressources.
@@ -66,7 +65,8 @@ def assetRoot = projectDir
 
 tasks.named('run') {
     workingDir = assetRoot
-    systemProperties System.getProperties().subMap(['w', 'h', 'scale', 'map', 'tile', 'engine', 'medspeed'])
+    systemProperties System.getProperties().subMap(['w', 'h', 'map', 'tile', 'engine', 'medspeed',
+            'kit.screenshot', 'kit.screenshot.after', 'kit.sync', 'gloom.sync'])
 }
 
 // Lance la VARIANTE gloom2.s (planaire/AGA : focshft 7 + castrots128). Même jeu, projection
@@ -77,7 +77,8 @@ tasks.register('run2', JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'gloom.host.Main'
     workingDir = assetRoot
-    systemProperties System.getProperties().subMap(['w', 'h', 'scale', 'map', 'tile', 'medspeed'])
+    systemProperties System.getProperties().subMap(['w', 'h', 'map', 'tile', 'medspeed',
+            'kit.screenshot', 'kit.screenshot.after', 'kit.sync', 'gloom.sync'])
     systemProperty 'engine', 'gloom2'
 }
 
@@ -362,15 +363,6 @@ tasks.register('gameFlowTest', JavaExec) {
     workingDir = assetRoot
 }
 
-// Harnais de validation de la chaîne d'affichage : fenêtre + palette + framebuffer de test.
-tasks.register('displayTest', JavaExec) {
-    group = 'application'
-    description = "Teste l'afficheur LWJGL : fenêtre + framebuffer chunky de test"
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.host.DisplayTest'
-    workingDir = assetRoot
-}
-
 // ===========================================================================
 // Distribution native autonome (jpackage)
 // ---------------------------------------------------------------------------
@@ -390,7 +382,7 @@ def isMac = System.getProperty('os.name').toLowerCase().contains('mac')
 def jpackageTool = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
         .get().metadata.installationPath.file('bin/jpackage' + (isWindows ? '.exe' : '')).asFile
 
-// Rassemble le jar applicatif + les dépendances (LWJGL + natives). Pas de données (cf. ci-dessus).
+// Rassemble le jar applicatif + les dépendances (kit, LWJGL + natives). Pas de données (cf. ci-dessus).
 tasks.register('jpackageStage', Copy) {
     group = 'distribution'
     description = "Prépare l'entrée jpackage (jar + natives LWJGL)"
@@ -405,7 +397,7 @@ def jpackageArgs = { String type ->
     [jpackageTool.absolutePath,
      '--type', type,
      '--name', 'Gloom',
-     '--app-version', '0.7',
+     '--app-version', '0.8',
      '--vendor', 'Guillaume Monet',
      '--copyright', 'Moteur (c) Black Magic Software 1995 - portage Java Guillaume Monet',
      '--description', 'Gloom - portage Java du moteur Amiga, par Guillaume Monet',
@@ -474,6 +466,6 @@ tasks.register('releaseZip', Zip) {
     description = 'Zippe l\'app native (jpackage) pour une release GitHub'
     dependsOn tasks.named('jpackage')
     from(jpackageOutDir.map { it.dir('Gloom') }) { into 'Gloom' }
-    archiveFileName = 'Gloom-0.7-windows-x64.zip'
+    archiveFileName = 'Gloom-0.8-windows-x64.zip'
     destinationDirectory = layout.buildDirectory.dir('release')
 }

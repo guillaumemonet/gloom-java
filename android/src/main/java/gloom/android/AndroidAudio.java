@@ -175,6 +175,21 @@ public final class AndroidAudio implements gloom.AudioBackend {
         }
     }
 
+    /**
+     * Met le son en pause (activité en arrière-plan) ou le reprend là où il était. En pause, le fil
+     * de mélange reste bloqué dans l'écriture de l'AudioTrack, qui ne consomme plus rien.
+     */
+    public void pause(boolean on) {
+        AudioTrack t = track;
+        if (t == null) return;
+        try {
+            if (on) t.pause();
+            else t.play();
+        } catch (IllegalStateException ignored) {
+            // piste déjà libérée (fin du jeu)
+        }
+    }
+
     public void shutdown() {
         running = false;
         if (thread != null) {

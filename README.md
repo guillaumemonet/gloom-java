@@ -60,17 +60,19 @@ address and the same offset** it had originally, quirks included. And there are 
 `ob_nxvec` and `ob_lives` are the **same word** (`rs.w 0`), as are `ob_nzvec` and `ob_infra`. A
 "clean" port would have split those fields and broken the game silently.
 
-The safety net: `gradle checkLayout` checks every struct offset against the `.s` file. It has to
+The safety net: `./gradlew checkLayout` checks every struct offset against the `.s` file. It has to
 print `TOUT OK`.
 
 ### What is NOT ported: the hardware layer
 
 The copper, the blitter, C2P, the Paula audio registers and the CIA interrupts have no useful
-equivalent here. In their place sits a thin **host layer**: LWJGL 3 (GLFW/OpenGL/OpenAL) on PC,
-the Android APIs on phones. The engine knows nothing about it.
+equivalent here. In their place sits a thin **host layer**: the display of the studio's shared
+library ([amiga-port-kit](https://github.com/guillaumemonet/amiga-port-kit): OpenGL window on PC, OpenGL ES view and touch pad on
+Android) plus OpenAL or `AudioTrack` for the sound. The engine knows nothing about it.
 
-The decoupling is real and measurable: out of the port's ~13,500 lines, only **four files** depend
-on LWJGL (`host/Main`, `host/Display`, `host/Audio`, `host/DisplayTest`), and the Android APK
+The decoupling is real and measurable: out of the port's ~13,500 lines, only **two files** depend
+on LWJGL (`host/Main`, `host/Audio`), the bridge to the kit is two files (`kit/gloom/kit/`: the
+game thread and the frame conversion), and the Android APK
 compiles the **same sources** as the desktop build, without a single duplicated line. One
 interface isolates the audio: `AudioBackend` — OpenAL on PC, `AudioTrack` on Android.
 
@@ -92,7 +94,7 @@ instrumenting rather than guessing:
 
 - **The 2D ran at half speed** because `lockCanvas()` hands back a *software* canvas: scaling the
   320 × 240 framebuffer up to fullscreen was happening on the CPU. `Surface.lockHardwareCanvas()`
-  was all it took (35 → 60 fps).
+  was all it took (35 → 60 fps). The picture now goes through the kit's OpenGL ES view.
 
 ---
 
@@ -101,7 +103,7 @@ instrumenting rather than guessing:
 - **Gloom Deluxe status panel and on-screen gun**: 320×224 view with the 320×16 panel below
   (health, lives, weapon power, mega gauge, scrolling messages), gun with walking bob and per-weapon
   muzzle flash — read from the disk's `smallfont2.bin`/`gun.bin` and drawn after Deluxe's `gloom2`
-  code (`gradle deluxeHudTest`).
+  code (`./gradlew deluxeHudTest`).
 - **Levels chain together**: title screen, menu, story screens, the full campaign driven by the
   original script, checkpoints and resume ("CONTINUE FROM…").
 - **Movement and collision** following the asm's rules (sliding along walls, crushing), all five
@@ -117,7 +119,9 @@ instrumenting rather than guessing:
 - **Dynamic geometry**: doors, rotating polygons, texture animations, trigger zones (ambushes,
   teleports, exit).
 - **Audio**: every effect, the monsters' ambient voices, and the MED music.
-- **Android**: an APK of the 2D engine, touch controls, disks fetched on first run.
+- **Display** (studio kit): renderings (sharp, smooth, scanlines, CRT), full screen, gamepads,
+  pace in step with the screen; on Android a touch pad dressed as an Amiga 1200.
+- **Android**: an APK of the 2D engine, touch pad, disks fetched on first run.
 
 ## What's missing
 
@@ -149,37 +153,50 @@ The disks are looked for in `-Dgloom.adf=<dir>`, `./adf`, `../adf`, then `~/.glo
 they are missing, the game **offers** to download them from
 [Amiga Museum](https://amigamuseum.emu-france.info) (two archives, ~1.4 MB) — nothing without a yes.
 They are recognised by volume name (`gloomprog`, `gloomdata`): both the "[a]" and the ""
-releases work. `gradle checkDisks` mounts them without starting the game.
+releases work. `./gradlew checkDisks` mounts them without starting the game.
 
 Then, from `gloom-java/`:
 
 ```bash
-gradle run                        # full game (logo → title menu → campaign)
-gradle run2                       # the gloom2.s variant (focshft 7 + castrots128)
-gradle run -Dscale=4              # bigger window (320×240 internally)
-gradle run -Dmap=map1_3 -Dtile=1  # a single level (testing / sightseeing)
+./gradlew run                        # full game (logo → title menu → campaign)
+./gradlew run2                       # the gloom2.s variant (focshft 7 + castrots128)
+./gradlew run -Dmap=map1_3 -Dtile=1  # a single level (testing / sightseeing)
 ```
 
-Options: `-Dw= -Dh= -Dscale= -Dmap= -Dtile= -Dengine=gloom2 -Dmedspeed= -Dgloom.adf=`.
+Options: `-Dw= -Dh= -Dmap= -Dtile= -Dengine=gloom2 -Dmedspeed= -Dgloom.adf=`, and `-Dgloom.sync=50`
+for a strict 50 Hz clock instead of following the screen.
 Developer mode: `-Dgloom.assets=../GloomAmiga` reads a directory (the GloomAmiga repository) instead
 of the disks.
 
-**Requirements**: JDK 21 (the Gradle toolchain is pinned to it, and `jpackage` comes from it),
-Gradle 9.x. The LWJGL natives are set to Windows x64; for Linux/macOS, change `lwjglNatives` in
-`build.gradle` and build **on the target platform**.
+**Requirements**: JDK 21 (the Gradle toolchain is pinned to it, and `jpackage` comes from it); the
+Gradle wrapper (`./gradlew`) fetches the right Gradle. The studio's shared library
+[amiga-port-kit](https://github.com/guillaumemonet/amiga-port-kit) must sit next to the ports
+(`ports/amiga-port-kit`): it is built along with the game (`includeBuild`). The OpenAL natives are
+set to Windows x64; for Linux/macOS, change `lwjglNatives` in `build.gradle` and build **on the
+target platform**.
 
-**Controls** — `W`/`S` or `↑`/`↓` forward/back, `A`/`D` strafe, `←`/`→` turn, left click / `Ctrl` /
-`Space` to fire and confirm, `Esc` to quit.
+**Controls** — `W`/`S` or `↑`/`↓` forward/back, `A`/`D` strafe, `←`/`→` turn, `Ctrl` / `Space` /
+`Enter` or the left mouse button to fire and confirm, `Esc` to quit. `F11` or `Alt+Enter` full screen, `F12` next rendering
+(sharp pixels, smooth, scanlines, CRT). **Gamepads** work as they are plugged in: D-pad or left
+stick to move and turn, A to fire, B held with left/right or the shoulder buttons to strafe,
+Back/Select steps back one level (game → menu → quit).
 
-At startup the graphics card in use (`GL_RENDERER`) is printed in the console.
+**Display settings** (rendering, scaling, aspect, window size, full screen, screen, pace, gamepads)
+are kept in `~/.amiga-ports/gloom/display.properties`; F11 and F12 write there too. At startup the
+graphics card in use is printed in the console.
 
 ### Android
 
-The APK holds the 2D engine (the 3D view has its own APK in `gloom-rebirth`). **Left thumb**: forward, back, turn. **Right thumb**: strafe
-(◀ ▶) and fire. **MENU button**, top right: steps back one level (game → menu → quit),
-same as the back key.
+The APK holds the 2D engine (the 3D view has its own APK in `gloom-rebirth`). The touch pad is the
+studio kit's, dressed as an **Amiga 1200** around the picture (other themes: **Workbench 1.3**,
+**CD32**, **Copper neon**, or **see-through** buttons over a full screen picture). **Left thumb**:
+D-pad or floating stick (switch at the top left) to move forward, back and turn. **Right thumb**:
+**FIRE** (also confirms menus and story screens) and the two strafe buttons **< STRAFE** and
+**STRAFE >**. **MENU**: steps back one level (game → menu → quit), same as the back key. The
+**OPTIONS** button opens the options screen during the game (rendering, theme, size, opacity,
+vibration…), which waits; **Back** closes it. A gamepad works as on PC and hides the touch pad.
 
-Android 8.0 minimum. On first run the app offers to download the disks (network needed that once only).
+Android 14 minimum. On first run the app offers to download the disks (network needed that once only).
 
 ---
 
@@ -190,18 +207,18 @@ file. So each subsystem has its own **harness**, which replays a scenario and co
 to what the asm describes. About thirty in total, all under `src/gloom/tools/`:
 
 ```bash
-gradle checkLayout        # memory layout: every offset against the .s
-gradle mathTest           # RNG, angles, calcangle
-gradle mapTest            # map and texture loading
-gradle goreTest           # blood, gibs, decals, flinch → gore.png
-gradle monsterTest        # AI per monster type
-gradle bossTest           # dragon and deathhead
-gradle powerupTest        # powerups, messages, animated objects, soul suck
-gradle medTest            # MED player → med1.wav
-gradle levelRenderTest    # renders one frame of a real level → level.png
+./gradlew checkLayout        # memory layout: every offset against the .s
+./gradlew mathTest           # RNG, angles, calcangle
+./gradlew mapTest            # map and texture loading
+./gradlew goreTest           # blood, gibs, decals, flinch → gore.png
+./gradlew monsterTest        # AI per monster type
+./gradlew bossTest           # dragon and deathhead
+./gradlew powerupTest        # powerups, messages, animated objects, soul suck
+./gradlew medTest            # MED player → med1.wav
+./gradlew levelRenderTest    # renders one frame of a real level → level.png
 ```
 
-Each one prints `TOUT OK` or writes a demonstration PNG/WAV. `gradle tasks --group verification`
+Each one prints `TOUT OK` or writes a demonstration PNG/WAV. `./gradlew tasks --group verification`
 lists them all.
 
 ---
@@ -211,10 +228,11 @@ lists them all.
 | directory | contents |
 |---|---|
 | `src/gloom/` | the engine: `Mem`, `M68k`, `Render`, `Objects`, `Player`, `Map`, `Events`, `Sfx`, `MedPlayer`… |
-| `src/gloom/host/` | the PC host layer (LWJGL): window, audio, game loop, HUD, menus, sequencer |
+| `src/gloom/host/` | the host layer: entry point and audio (LWJGL), HUD, menus, sequencer |
+| `kit/gloom/kit/` | the bridge to the studio kit's display: game thread, frame conversion, pad → controls |
 | `src/gloom/data/` | the asm's `.data` sections: precomputed tables, `objinfo` |
 | `src/gloom/tools/` | the verification harnesses |
-| `android/` | the Android module (compiles `../src` as is) |
+| `android/` | the Android module (compiles `../src` and `../kit` as is) |
 | `src/gloom/boot/` | reading the `.adf` floppy images (mounting, offered download) |
 | `src/gloom/data/incbin/` | `gloom.s`'s compile-time `incbin`s (tables, built-in sprites) |
 
@@ -223,10 +241,10 @@ lists them all.
 ## Distribution
 
 ```bash
-gradle releaseZip         # Windows release zip → build/release/Gloom-<version>-windows-x64.zip
-gradle jpackage           # self-contained native app → build/jpackage/Gloom/Gloom.exe (bundled JRE)
-gradle jpackageInstaller  # native installer: .msi (needs WiX), .dmg, .deb
-cd android && gradle assembleRelease    # Android APK
+./gradlew releaseZip         # Windows release zip → build/release/Gloom-<version>-windows-x64.zip
+./gradlew jpackage           # self-contained native app → build/jpackage/Gloom/Gloom.exe (bundled JRE)
+./gradlew jpackageInstaller  # native installer: .msi (needs WiX), .dmg, .deb
+./gradlew -p android assembleRelease   # Android APK
 ```
 
 The package holds the executable, the JRE and the jars — **not the game data** (see below). On

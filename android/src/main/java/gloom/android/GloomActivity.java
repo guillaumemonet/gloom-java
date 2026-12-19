@@ -1,30 +1,155 @@
 package gloom.android;
 
 import android.app.Activity;
+import android.graphics.Color;
 import android.os.Bundle;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+
+import java.io.File;
+import java.util.List;
+
+import fr.eloane.kit.display.Button;
+import fr.eloane.kit.display.TouchKey;
+import fr.eloane.kit.display.android.GameScreen;
+import gloom.Sfx;
+import gloom.boot.Boot;
+import gloom.kit.KitLink;
+import gloom.kit.Session;
 
 /**
  * Point d'entrée Android — l'équivalent de {@code host.Main} côté desktop.
  *
- * Tout le jeu vit dans {@link GameView} (fil dédié) : l'activité ne fait que créer la surface,
- * garder l'écran allumé, passer en plein écran immersif et arrêter proprement le fil quand on
- * quitte. Aucune ligne de moteur ici.
+ * Les disquettes d'abord (stockage privé ; absentes → on propose de les télécharger, rien sans un
+ * oui), puis le jeu dans l'écran de la bibliothèque commune des portages (amiga-port-kit,
+ * {@link GameScreen}) : image et rendus, pad tactile habillé, manettes, écran « Options » en jeu.
+ * Le jeu tourne sur son propre fil ({@link Session}, le même que sur desktop) ; aucune ligne de
+ * moteur ici.
  */
 public final class GloomActivity extends Activity {
 
-    private GameView view;
+    /** Résolution interne, celle du port desktop (plafonnée à 320 par la table castrots). */
+    private static final int W = 320, H = 240;
+
+    /**
+     * Pad tactile : la croix (ou le stick) à gauche avance, recule et tourne ; à droite TIR, qui
+     * valide aussi menus et écrans d'histoire, et les deux pas de côté ; MENU recule d'un cran.
+     */
+    private static final List<TouchKey> TOUCH = List.of(
+            TouchKey.action(Button.FIRE, "FIRE"),
+            TouchKey.action(Button.L, "< STRAFE"),
+            TouchKey.action(Button.R, "STRAFE >"),
+            TouchKey.top(Button.SELECT, "MENU", TouchKey.Place.TOP_RIGHT));
+
+    private FrameLayout root;
+    private GameScreen screen;
+    private KitLink link;
+    private volatile AndroidAudio audio;
+    private volatile boolean resumed;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        view = new GameView(this);
-        // finish() depuis le fil de jeu : on repasse par le fil principal, c'est son contrat
-        view.setOnExit(() -> runOnUiThread(this::finish));
-        setContentView(view);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        setContentView(root);
         immersive();
+        TextView status = message("Disquettes Gloom Deluxe...");
+        File adfDir = new File(getFilesDir(), "adf");
+        // Boot.ensure pose ses questions par boîtes de dialogue : jamais depuis le fil principal
+        new Thread(() -> {
+            System.setProperty("gloom.adf", adfDir.getAbsolutePath());
+            boolean ok = Boot.ensure(new AndroidAsk(this));
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (ok) play();
+                else status.setText("Disquettes absentes\n\nCopie les deux .adf de Gloom Deluxe dans\n"
+                        + adfDir.getAbsolutePath() + "\nou relance pour les telecharger.");
+            });
+        }, "gloom-disks").start();
+    }
+
+    private TextView message(String text) {
+        root.removeAllViews();
+        TextView v = new TextView(this);
+        v.setText(text);
+        v.setTextColor(Color.WHITE);
+        v.setTextSize(18);
+        v.setGravity(Gravity.CENTER);
+        root.addView(v);
+        return v;
+    }
+
+    /** Disquettes prêtes : l'écran du kit et le fil du jeu. */
+    private void play() {
+        root.removeAllViews();
+        link = new KitLink(W, H);
+        screen = new GameScreen(this, link.game(), link.geometry(), TOUCH);
+        // clavier physique : Espace/Entrée tirent, W/S avancent/reculent, A/D font un pas de côté
+        screen.input().bind(KeyEvent.KEYCODE_SPACE, Button.FIRE).bind(KeyEvent.KEYCODE_ENTER, Button.FIRE)
+                .bind(KeyEvent.KEYCODE_W, Button.UP).bind(KeyEvent.KEYCODE_S, Button.DOWN)
+                .bind(KeyEvent.KEYCODE_A, Button.L).bind(KeyEvent.KEYCODE_D, Button.R)
+                .bind(KeyEvent.KEYCODE_ESCAPE, Button.SELECT);
+        root.addView(screen.view());
+        if (!resumed) screen.onPause();
+
+        new Thread(() -> {
+            // À partir d'ici seulement on touche au moteur : Font, Menu, Hud… chargent des assets
+            // dans leurs initialiseurs statiques.
+            Sfx.loadSamples();
+            AndroidAudio a = new AndroidAudio();
+            Sfx.setSink(a);
+            a.playMusic(loadModule("sfxs/med1"));
+            audio = a;
+            a.pause(!resumed);                           // activité déjà en pause : silence
+            new Session(link, W, H, a, "PORTAGE JAVA - ANDROID").run();
+            Sfx.setSink(null);
+            a.shutdown();
+            audio = null;
+            runOnUiThread(() -> {                        // le jeu a quitté (EXIT, ou MENU au menu)
+                if (!isDestroyed()) finishAndRemoveTask();
+            });
+        }, "gloom-game").start();
+        immersive();
+    }
+
+    private static byte[] loadModule(String name) {
+        try {
+            return gloom.Assets.read(name);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        if (screen != null) screen.onPause();            // plus d'images : le fil du jeu attend
+        AndroidAudio a = audio;
+        if (a != null) a.pause(true);                    // ni son en arrière-plan
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resumed = true;
+        AndroidAudio a = audio;
+        if (a != null) a.pause(false);
+        if (screen != null) screen.onResume();
+        immersive();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (link != null) link.close();                  // le fil du jeu sort au pas suivant
+        super.onDestroy();
     }
 
     @Override
@@ -34,6 +159,7 @@ public final class GloomActivity extends Activity {
     }
 
     /** Plein écran sans barres système (elles mangeraient la zone des commandes tactiles). */
+    @SuppressWarnings("deprecation")                     // la seule façon commune à Android 8 et aux suivants
     private void immersive() {
         View d = getWindow().getDecorView();
         d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
@@ -44,15 +170,26 @@ public final class GloomActivity extends Activity {
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
 
-    /** RETOUR : recule d'un cran dans le jeu (partie → menu → launcher → quitter). */
+    /** RETOUR : referme les options s'il y en a, sinon recule d'un cran (partie → menu → quitter). */
     @Override
+    @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (view != null) view.onBack();
+        if (screen != null && screen.onBack()) return;
+        if (link != null) link.back();
+        else finishAndRemoveTask();
+    }
+
+    /** Options ouvertes : tout va à leur écran ; sinon directions, tir et boutons vont au pad du kit. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (screen == null) return super.dispatchKeyEvent(e);
+        if (screen.optionsOpen()) return screen.onKey(e);
+        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(e);
+        return screen.onKey(e) || super.dispatchKeyEvent(e);
     }
 
     @Override
-    protected void onDestroy() {
-        if (view != null) view.shutdown();
-        super.onDestroy();
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        return screen != null && screen.onMotion(e) || super.dispatchGenericMotionEvent(e);
     }
 }

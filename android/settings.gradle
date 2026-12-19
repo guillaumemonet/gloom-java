@@ -17,3 +17,6 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = 'gloom-android'
+
+// Bibliothèque commune des portages (ports/amiga-port-kit), compilée avec le jeu.
+includeBuild('../../../amiga-port-kit')

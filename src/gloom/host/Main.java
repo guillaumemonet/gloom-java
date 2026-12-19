@@ -1,19 +1,29 @@
 package gloom.host;
 
-import gloom.Mem;
-import gloom.Vars;
+import fr.eloane.kit.display.Button;
+import fr.eloane.kit.display.Mouse;
+import fr.eloane.kit.display.desktop.KitWindow;
+import gloom.kit.KitLink;
+import gloom.kit.Session;
 
 import static org.lwjgl.glfw.GLFW.*;
 
 /**
- * Point d'entrée de la boucle hôte (équivalent de entrypoint/mainloop de gloom.s).
+ * Point d'entrée desktop (équivalent de entrypoint/mainloop de gloom.s).
  *
  * Deux modes :
  *   gradle run                      → partie complète pilotée par le script (sous-système 10),
  *                                      qui enchaîne les niveaux (map1_1, map1_2, …).
  *   gradle run -Dmap=com2_1 -Dtile=1 → un seul niveau (test/visite libre).
  *
- * Contrôles : W/S ou ↑/↓ avancer/reculer, A/D pas de côté, ←/→ tourner, Ctrl/Espace tirer, Échap quitter.
+ * L'affichage est la fenêtre de la bibliothèque commune des portages (amiga-port-kit,
+ * {@link KitWindow}) : OpenGL calé sur l'écran, rendus (net, lissé, scanlines, CRT ; F12 passe au
+ * suivant), F11 ou Alt+Entrée plein écran, manettes. Le jeu tourne sur son propre fil
+ * ({@link Session}), au rythme que lui donne la fenêtre (50 pas par seconde).
+ *
+ * Contrôles : W/S ou ↑/↓ avancer/reculer, ←/→ tourner, A/D pas de côté, Ctrl/Espace/Entrée tirer,
+ * Échap quitter. Manette : croix ou stick, A tire, B tenu + gauche/droite ou gâchettes hautes pour
+ * le pas de côté, Select recule d'un cran (partie → menu → quitter).
  */
 public final class Main {
 
@@ -22,136 +32,47 @@ public final class Main {
         if (!gloom.boot.Boot.ensure(DesktopAsk.INSTANCE)) return;
         // Résolution interne configurable. La largeur est plafonnée à 320 (limite de la table
         // castrots ; au-delà il faudrait régénérer les rayons). Défaut 320×240 (≈ pleine résolution
-        // « 1x1 » Gloom Deluxe RTG) au lieu de l'ancien 224×160. `-Dw=` `-Dh=` `-Dscale=`.
+        // « 1x1 » Gloom Deluxe RTG) au lieu de l'ancien 224×160. `-Dw=` `-Dh=`. La taille de la
+        // fenêtre et le rendu sont dans ~/.amiga-ports/gloom/display.properties (réglages du kit).
         int W = Math.min(320, Integer.getInteger("w", 320));
         int H = Math.min(256, Integer.getInteger("h", 240));
-        int scale = Integer.getInteger("scale", 3);     // fenêtre = W*scale × H*scale (960×720 par défaut)
         String map = System.getProperty("map");         // null → mode script (partie complète)
-        Display disp = new Display(W, H, scale, "Gloom");
+
+        KitLink link = new KitLink(W, H);
+        KitWindow window = KitWindow.open("Gloom", "gloom", link.geometry());
+        // flèches et Ctrl : liés par le kit ; W/S avancent/reculent, A/D font un pas de côté
+        window.bind(GLFW_KEY_W, Button.UP).bind(GLFW_KEY_S, Button.DOWN)
+                .bind(GLFW_KEY_A, Button.L).bind(GLFW_KEY_D, Button.R)
+                .bind(GLFW_KEY_SPACE, Button.FIRE).bind(GLFW_KEY_ENTER, Button.FIRE)
+                .bind(GLFW_KEY_KP_ENTER, Button.FIRE)
+                .bindMouse(Mouse.LEFT, Button.FIRE);
+        window.onKey((key, scancode, pressed, mods) -> {
+            if (pressed && key == GLFW_KEY_ESCAPE) window.close();   // Échap : quitter, de partout
+        });
 
         gloom.Sfx.loadSamples();                        // charge les échantillons SFX (09)
         Audio audio = new Audio();                      // backend OpenAL
         gloom.Sfx.setSink(audio);
-        AUDIO = audio;
         audio.playMusic(loadModule("sfxs/med1"));       // musique MED (jouée tout au long)
 
-        try {
-            if (map != null) {
-                LevelScene scene = new LevelScene();    // mode « un seul niveau » (test/visite)
-                scene.init(W, H, map, System.getProperty("tile", "2"));
-                Clock clock = new Clock();              // simulation à 50 pas/s, quel que soit l'écran
-                while (!disp.shouldClose() && !disp.key(GLFW_KEY_ESCAPE)) {
-                    for (int n = clock.steps(); n > 0; n--) {
-                        scene.setInput(readJoyx(disp), readJoyy(disp), readJoyb(disp), readJoys(disp));
-                        scene.tick();
-                    }
-                    scene.renderFrame();
-                    present(disp, Mem.l(Vars.cop));
-                }
-            } else {
-                showLogo(disp, W, H);                   // logo Black Magic Software (cf. gloom.s:9394)
-                runFullGame(disp, W, H);                // menu → partie complète (script) → fin → menu
+        Session session = new Session(link, W, H, audio, "PORTAGE JAVA - CLASSIC 2D");
+        Thread game = new Thread(() -> {
+            try {
+                if (map != null) session.runMap(map, System.getProperty("tile", "2"));
+                else session.run();                     // menu → partie complète (script) → fin → menu
+            } finally {
+                window.close();                         // le jeu a quitté : la fenêtre aussi
             }
+        }, "gloom-game");
+        game.start();
+        try {
+            window.run(link.game());                    // rend la main à la fermeture de la fenêtre
         } finally {
-            if (AUDIO != null) audio.shutdown();
-            disp.destroy();
+            link.close();
+            try { game.join(2000); } catch (InterruptedException ignored) { }
+            audio.shutdown();
         }
-    }
-
-    /** Partie complète : écran-titre/menu → jeu (script, écrans d'histoire, HUD) → fin → retour menu. */
-    private static void runFullGame(Display disp, int W, int H) {
-        while (!disp.shouldClose() && !disp.key(GLFW_KEY_ESCAPE)) {
-            // --- menu ---
-            Menu menu = new Menu();
-            menu.init(W, H);
-            while (!disp.shouldClose() && !disp.key(GLFW_KEY_ESCAPE) && menu.selectedAction == Menu.Action.NONE) {
-                menu.update(keyUp(disp), keyDown(disp), readJoyb(disp) != 0);
-                menu.render();
-                present(disp, Mem.l(Vars.cop));
-            }
-            if (disp.shouldClose() || disp.key(GLFW_KEY_ESCAPE) || menu.selectedAction == Menu.Action.EXIT) return;
-            if (menu.selectedAction == Menu.Action.ABOUT) { aboutScreen(disp, W, H); continue; }
-
-            // --- partie (nouvelle ou reprise depuis un point de contrôle) ---
-            Game game = new Game();
-            game.boot(W, H, menu.selectedAction == Menu.Action.CONTINUE ? menu.selectedCheckpoint : 0);
-            Clock clock = new Clock();                    // simulation à 50 pas/s, quel que soit l'écran
-            while (!disp.shouldClose() && !disp.key(GLFW_KEY_ESCAPE)) {
-                for (int n = clock.steps(); n > 0 && !game.over; n--) {
-                    if (game.scene != null) {
-                        game.scene.setInput(readJoyx(disp), readJoyy(disp), readJoyb(disp), readJoys(disp));
-                    }
-                    game.update(readJoyb(disp) != 0);
-                }
-                game.render();
-                present(disp, Mem.l(Vars.cop));
-                if (game.over) {                          // écran de fin : attend le feu puis retour menu
-                    if (waitFire(disp, game)) break;
-                    return;
-                }
-            }
-        }
-    }
-
-    /** Affiche l'écran de fin jusqu'à l'appui-feu. Renvoie true si on retourne au menu, false si quitter. */
-    private static boolean waitFire(Display disp, Game game) {
-        boolean prev = true;
-        while (!disp.shouldClose() && !disp.key(GLFW_KEY_ESCAPE)) {
-            game.render();
-            disp.present(Mem.l(Vars.cop));
-            boolean fire = readJoyb(disp) != 0;
-            if (fire && !prev) return true;
-            prev = fire;
-        }
-        return false;
-    }
-
-    private static void aboutScreen(Display disp, int W, int H) {
-        boolean prev = true;
-        while (!disp.shouldClose() && !disp.key(GLFW_KEY_ESCAPE)) {
-            int fb = Mem.l(Vars.cop);
-            for (int i = 0; i < W * H; i++) Mem.ww(fb + i * 2, 0);
-            Font.drawCenteredBig(fb, W, H, H / 2 - 46, "GLOOM", 0xf00);
-            Font.drawCentered(fb, W, H, H / 2 - 14, "BLACK MAGIC SOFTWARE 1995", 0x0f0);
-            Font.drawCentered(fb, W, H, H / 2 - 2, "PORTAGE JAVA - CLASSIC 2D", 0x0ff);
-            Font.drawCentered(fb, W, H, H / 2 + 12, "PORTED BY GUILLAUME MONET", 0xfd9);
-            Font.drawCenteredBig(fb, W, H, H - 24, "PRESS FIRE", 0xff0);
-            present(disp, fb);
-            boolean fire = readJoyb(disp) != 0;
-            if (fire && !prev) return;
-            prev = fire;
-        }
-    }
-
-    /** Backend audio courant (pour pomper le streaming musique à chaque frame). */
-    private static Audio AUDIO;
-
-    /**
-     * Écran logo « Black Magic Software » à l'amorçage (gloom.s:9394-9402 : makeiff/showiff sur
-     * pics/blackmagic, puis attente ~50 frames). Affiché ~2 s ou jusqu'à l'appui-feu / Échap.
-     */
-    private static void showLogo(Display disp, int W, int H) {
-        gloom.Render.setupFramebuffer(W, H);
-        int fb = Mem.l(Vars.cop);
-        gloom.Iff logo;
-        try {
-            logo = gloom.Iff.decode(gloom.Assets.incbin("pics/blackmagic"),
-                                    gloom.Assets.incbin("pics/blackmagic.pal"));
-        } catch (RuntimeException e) { return; }            // pas de logo → on passe directement au menu
-        logo.blitTo(fb, W, H);
-        boolean prevFire = true;                            // ignore un feu déjà tenu
-        for (int f = 0; f < 120 && !disp.shouldClose() && !disp.key(GLFW_KEY_ESCAPE); f++) {
-            present(disp, fb);
-            boolean fire = readJoyb(disp) != 0;
-            if (fire && !prevFire) break;                   // skip au clic
-            prevFire = fire;
-        }
-    }
-
-    /** Présente une frame ET fait avancer le streaming de la musique MED (sans thread). */
-    private static void present(Display disp, int fb) {
-        if (AUDIO != null) AUDIO.updateMusic();
-        disp.present(fb);
+        System.exit(0);
     }
 
     /** Charge un module musical (MMD0/MMD1) ; null si introuvable. */
@@ -162,31 +83,5 @@ public final class Main {
             System.err.println("[Main] musique introuvable : " + name);
             return null;
         }
-    }
-
-    private static boolean keyUp(Display d) { return d.key(GLFW_KEY_W) || d.key(GLFW_KEY_UP); }
-    private static boolean keyDown(Display d) { return d.key(GLFW_KEY_S) || d.key(GLFW_KEY_DOWN); }
-
-    // clavier → contrôle façon Gloom (joyx tourne/strafe, joyy avance, joyb feu, joys mode strafe)
-    private static int readJoyx(Display d) {
-        if (d.key(GLFW_KEY_A)) return -1;
-        if (d.key(GLFW_KEY_D)) return 1;
-        if (d.key(GLFW_KEY_LEFT)) return -1;
-        if (d.key(GLFW_KEY_RIGHT)) return 1;
-        return 0;
-    }
-    private static int readJoyy(Display d) {
-        if (d.key(GLFW_KEY_W) || d.key(GLFW_KEY_UP)) return -1;
-        if (d.key(GLFW_KEY_S) || d.key(GLFW_KEY_DOWN)) return 1;
-        return 0;
-    }
-    private static int readJoyb(Display d) {
-        // Feu : clic gauche souris (recommandé sous Windows) OU Ctrl/Espace OU Entrée.
-        // (Sous Windows, Espace/Ctrl peuvent interférer avec le focus ; la souris est le plus fiable.)
-        return (d.mouseButton(GLFW_MOUSE_BUTTON_LEFT) || d.key(GLFW_KEY_LEFT_CONTROL)
-                || d.key(GLFW_KEY_SPACE) || d.key(GLFW_KEY_ENTER) || d.key(GLFW_KEY_RIGHT_CONTROL)) ? -1 : 0;
-    }
-    private static int readJoys(Display d) {
-        return (d.key(GLFW_KEY_A) || d.key(GLFW_KEY_D)) ? -1 : 0;
     }
 }

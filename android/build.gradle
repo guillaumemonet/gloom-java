@@ -1,23 +1,26 @@
 plugins {
-    id 'com.android.application' version '8.13.0'
+    id 'com.android.application' version '9.5.3'
 }
 
 /**
  * Gloom sur Android — le rasteriseur 2D fidèle. (La vue 3D « Gloom Rebirth » a son propre APK,
  * dans le projet voisin ../../../gloom-rebirth/java/android.)
  *
- * Les sources du moteur ne sont pas dupliquées : ../src est compilé tel quel.
+ * Les sources du moteur ne sont pas dupliquées : ../src est compilé tel quel. L'affichage, le pad
+ * tactile et les manettes viennent de la bibliothèque commune des portages (amiga-port-kit).
+ *
+ *   ../gradlew -p android assembleDebug
  */
 android {
     namespace 'gloom.android'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId 'gloom.android'
-        minSdk 26                 // java.nio.file (Assets/Progress) exige API 26
-        targetSdk 34
-        versionCode 4
-        versionName '0.7'
+        minSdk 34                 // le moteur appelle InputStream.readAllBytes (API 33), String.formatted et Stream.toList (API 34)
+        targetSdk 36
+        versionCode 5
+        versionName '0.8'
     }
 
     compileOptions {
@@ -29,11 +32,11 @@ android {
     sourceSets {
         main {
             // LES SOURCES DU MOTEUR SONT PARTAGÉES, pas copiées : ../src est compilé tel quel.
-            java.srcDirs = ['src/main/java', '../src']
+            // ../kit : le pont vers l'affichage du kit (gloom.kit), partagé avec le desktop
+            java.srcDirs = ['src/main/java', '../src', '../kit']
             java.excludes = [
                     'gloom/tools/**',                  // harnais de dev : AWT/ImageIO, hors APK
-                    'gloom/host/Main.java',            // boucle GLFW    → GloomActivity/GameView
-                    'gloom/host/Display.java',         // fenêtre GLFW   → SurfaceView
+                    'gloom/host/Main.java',            // fenêtre du kit (GLFW) → GloomActivity + GameScreen
                     'gloom/host/Audio.java',           // OpenAL         → AndroidAudio
                     'gloom/host/DisplayTest.java',
                     'gloom/host/DesktopAsk.java',      // Swing
@@ -61,5 +64,33 @@ android {
 }
 
 dependencies {
-    // aucune : le moteur 2D ne dépend que du SDK Android
+    // bibliothèque commune des portages : écran de jeu (OpenGL ES, rendus), pad tactile habillé,
+    // manettes, écran « Options » en jeu
+    implementation 'fr.eloane.kit:kit-display-android:0.6.0'
+}
+
+/**
+ * L'écran de jeu du kit lit l'identifiant du portage dans assets/config_adf.json. Gloom ne passe pas
+ * (encore) par le lanceur du kit — ses disquettes restent à gloom.boot — : on n'y met que le nom et
+ * l'identifiant, sans données.
+ */
+abstract class PortIdAsset extends DefaultTask {
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @TaskAction
+    void write() {
+        File out = outputDir.get().asFile
+        out.mkdirs()
+        new File(out, 'config_adf.json').setText(
+                '{ "game": "Gloom", "id": "gloom", "data": { "required": false, "format": "none" } }\n', 'UTF-8')
+    }
+}
+
+def portIdAsset = tasks.register('portIdAsset', PortIdAsset)
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(portIdAsset, { it.outputDir })
+    }
 }
