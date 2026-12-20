@@ -51,7 +51,7 @@ public final class Main {
         });
 
         gloom.Sfx.loadSamples();                        // charge les échantillons SFX (09)
-        Audio audio = new Audio();                      // backend OpenAL
+        gloom.KitAudio audio = new gloom.KitAudio(fr.eloane.kit.audio.desktop.DesktopAudio.open()); // son du kit
         gloom.Sfx.setSink(audio);
         audio.playMusic(loadModule("sfxs/med1"));       // musique MED (jouée tout au long)
 

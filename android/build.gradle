@@ -37,7 +37,6 @@ android {
             java.excludes = [
                     'gloom/tools/**',                  // harnais de dev : AWT/ImageIO, hors APK
                     'gloom/host/Main.java',            // fenêtre du kit (GLFW) → GloomActivity + GameScreen
-                    'gloom/host/Audio.java',           // OpenAL         → AndroidAudio
                     'gloom/host/DisplayTest.java',
                     'gloom/host/DesktopAsk.java',      // Swing
             ]
@@ -66,7 +65,9 @@ android {
 dependencies {
     // bibliothèque commune des portages : écran de jeu (OpenGL ES, rendus), pad tactile habillé,
     // manettes, écran « Options » en jeu
-    implementation 'fr.eloane.kit:kit-display-android:0.6.0'
+    implementation 'fr.eloane.kit:kit-display-android:0.9.0'
+    implementation 'fr.eloane.kit:kit-audio-android:0.9.0'      // son (gloom.KitAudio) : AudioTrack
+    implementation 'fr.eloane.kit:kit-amiga:0.9.0'              // Crunch-Mania (gloom.Decrunch)
 }
 
 /**

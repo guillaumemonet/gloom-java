@@ -68,24 +68,28 @@ print `TOUT OK`.
 The copper, the blitter, C2P, the Paula audio registers and the CIA interrupts have no useful
 equivalent here. In their place sits a thin **host layer**: the display of the studio's shared
 library ([amiga-port-kit](https://github.com/guillaumemonet/amiga-port-kit): OpenGL window on PC, OpenGL ES view and touch pad on
-Android) plus OpenAL or `AudioTrack` for the sound. The engine knows nothing about it.
+Android) and its sound (OpenAL on PC, `AudioTrack` on Android). The engine knows nothing about it.
 
-The decoupling is real and measurable: out of the port's ~13,500 lines, only **two files** depend
-on LWJGL (`host/Main`, `host/Audio`), the bridge to the kit is two files (`kit/gloom/kit/`: the
+The decoupling is real and measurable: out of the port's ~13,500 lines, only **one file** depends
+on LWJGL (`host/Main`, for the keys), the bridge to the kit is two files (`kit/gloom/kit/`: the
 game thread and the frame conversion), and the Android APK
 compiles the **same sources** as the desktop build, without a single duplicated line. One
-interface isolates the audio: `AudioBackend` — OpenAL on PC, `AudioTrack` on Android.
+interface isolates the audio: `AudioBackend`, implemented once by `KitAudio` on top of the kit.
 
 ### Audio rebuilt the way Paula did it
 
-Sound isn't handed off to some higher-level library. The samples are in Gloom's own format
-(`[period][length in words][signed 8-bit PCM]`), and the **Paula period** gives the playback
-frequency (`3546895 / period`). On Android the 4 DMA voices are replayed by hand, with a 16.16
-fixed-point step and the same voice-allocation rules (a free one, else the least prioritary one,
-else nothing) — then mixed with the music into a single stream.
+Sound goes through the kit's Paula (four voices, PAL period, left/right as on the Amiga), the
+same on PC and Android (`KitAudio`). The samples are in Gloom's own format
+(`[period][length in words][signed 8-bit PCM]`) and keep `playsfx`'s voice-allocation rules (a
+free voice, else the first one of strictly lower priority, else nothing). The sound follows the
+game: each 50 Hz step hands its share of sound to the output.
 
-The MED music (MMD0/MMD1) is a player written for this port: sequencer plus 4-voice mixer, the
-original replayer being a non-portable 68k blob.
+The MED music (MMD0 to MMD3) is played by the kit's OctaMED player, which follows Gloom's original
+68000 replayer (`medplay`) instruction by instruction. The original stops the music when a game
+starts; the port keeps it playing, so the effects get their own four voices.
+
+The Crunch-Mania files are unpacked by the kit's decoder (`kit-amiga`), checked byte for byte
+against the former decoder of this port on every file of the game.
 
 ### Android: what measuring taught us
 
@@ -171,9 +175,8 @@ of the disks.
 **Requirements**: JDK 21 (the Gradle toolchain is pinned to it, and `jpackage` comes from it); the
 Gradle wrapper (`./gradlew`) fetches the right Gradle. The studio's shared library
 [amiga-port-kit](https://github.com/guillaumemonet/amiga-port-kit) must sit next to the ports
-(`ports/amiga-port-kit`): it is built along with the game (`includeBuild`). The OpenAL natives are
-set to Windows x64; for Linux/macOS, change `lwjglNatives` in `build.gradle` and build **on the
-target platform**.
+(`ports/amiga-port-kit`): it is built along with the game (`includeBuild`) and brings the LWJGL
+natives of the platform it is built on; build **on the target platform**.
 
 **Controls** — `W`/`S` or `↑`/`↓` forward/back, `A`/`D` strafe, `←`/`→` turn, `Ctrl` / `Space` /
 `Enter` or the left mouse button to fire and confirm, `Esc` to quit. `F11` or `Alt+Enter` full screen, `F12` next rendering
@@ -227,7 +230,7 @@ lists them all.
 
 | directory | contents |
 |---|---|
-| `src/gloom/` | the engine: `Mem`, `M68k`, `Render`, `Objects`, `Player`, `Map`, `Events`, `Sfx`, `MedPlayer`… |
+| `src/gloom/` | the engine: `Mem`, `M68k`, `Render`, `Objects`, `Player`, `Map`, `Events`, `Sfx`, `KitAudio`… |
 | `src/gloom/host/` | the host layer: entry point and audio (LWJGL), HUD, menus, sequencer |
 | `kit/gloom/kit/` | the bridge to the studio kit's display: game thread, frame conversion, pad → controls |
 | `src/gloom/data/` | the asm's `.data` sections: precomputed tables, `objinfo` |

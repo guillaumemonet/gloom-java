@@ -6,23 +6,15 @@ repositories {
     mavenCentral()
 }
 
-ext {
-    // LWJGL 3 : OpenAL pour le son (host.Audio). La fenêtre (GLFW + OpenGL) vient du kit, qui
-    // apporte lwjgl, lwjgl-glfw et lwjgl-opengl : même version que lui.
-    lwjglVersion = '3.3.6'
-    // Natives Windows x64 (poste de dev). Ajouter d'autres classifiers si besoin.
-    lwjglNatives = 'natives-windows'
-    // (La vue 3D « Gloom Rebirth » / jMonkeyEngine vit dans le projet voisin ../../gloom-rebirth.)
-}
 
 dependencies {
     // bibliothèque commune des portages (ports/amiga-port-kit) : la fenêtre du jeu (OpenGL calé
     // sur l'écran, rendus net/lissé/scanlines/CRT, plein écran, manettes)
-    implementation 'fr.eloane.kit:kit-display-desktop:0.6.0'
-
-    implementation platform("org.lwjgl:lwjgl-bom:$lwjglVersion")
-    implementation 'org.lwjgl:lwjgl-openal'
-    runtimeOnly "org.lwjgl:lwjgl-openal::$lwjglNatives"
+    implementation 'fr.eloane.kit:kit-display-desktop:0.9.0'
+    // son : mélangeur, Paula, lecteur OctaMED calqué sur medplay, sortie OpenAL (gloom.KitAudio)
+    implementation 'fr.eloane.kit:kit-audio-desktop:0.9.0'
+    // dépackers : Crunch-Mania (gloom.Decrunch)
+    implementation 'fr.eloane.kit:kit-amiga:0.9.0'
 }
 
 // Le portage conserve la disposition src/ NetBeans existante (pas src/main/java).
@@ -30,7 +22,8 @@ sourceSets {
     main {
         java {
             // kit/ : le pont vers l'affichage du kit (gloom.kit), à part parce que le projet voisin
-            // ../gloom-rebirth compile src/ tel quel et ne dépend pas du kit.
+            // ../gloom-rebirth compile src/ tel quel mais a son propre affichage (src/ n'utilise du
+            // kit que le son et les dépackers, que gloom-rebirth déclare aussi).
             srcDirs = ['src', 'kit']
         }
         // Les données du jeu viennent des disquettes (.adf, cf. gloom.boot). Seuls les incbin de

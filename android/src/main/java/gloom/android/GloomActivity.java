@@ -1,5 +1,7 @@
 package gloom.android;
 
+import gloom.KitAudio;
+
 import android.app.Activity;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -49,7 +51,7 @@ public final class GloomActivity extends Activity {
     private FrameLayout root;
     private GameScreen screen;
     private KitLink link;
-    private volatile AndroidAudio audio;
+    private volatile KitAudio audio;
     private volatile boolean resumed;
 
     @Override
@@ -103,7 +105,7 @@ public final class GloomActivity extends Activity {
             // À partir d'ici seulement on touche au moteur : Font, Menu, Hud… chargent des assets
             // dans leurs initialiseurs statiques.
             Sfx.loadSamples();
-            AndroidAudio a = new AndroidAudio();
+            KitAudio a = new KitAudio(fr.eloane.kit.audio.android.AndroidAudio.open());
             Sfx.setSink(a);
             a.playMusic(loadModule("sfxs/med1"));
             audio = a;
@@ -131,7 +133,7 @@ public final class GloomActivity extends Activity {
     protected void onPause() {
         resumed = false;
         if (screen != null) screen.onPause();            // plus d'images : le fil du jeu attend
-        AndroidAudio a = audio;
+        KitAudio a = audio;
         if (a != null) a.pause(true);                    // ni son en arrière-plan
         super.onPause();
     }
@@ -140,7 +142,7 @@ public final class GloomActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
-        AndroidAudio a = audio;
+        KitAudio a = audio;
         if (a != null) a.pause(false);
         if (screen != null) screen.onResume();
         immersive();

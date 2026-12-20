@@ -3,17 +3,15 @@ package gloom;
 /**
  * Contrat commun des backends audio : effets (via {@link Sfx.Sink}) + musique MED.
  *
- * Le desktop l'implémente avec OpenAL ({@code gloom.host.Audio}), Android avec un AudioTrack et
- * son propre mixeur ({@code gloom.android.AndroidAudio}). La vue 3D
- * (projet voisin {@code gloom-rebirth}) ne connaît que cette interface, ce qui lui évite de dépendre
- * de l'une ou l'autre plateforme.
+ * Implémentée par {@code gloom.KitAudio} (le son du kit) sur desktop comme sur Android. La vue 3D
+ * (projet voisin {@code gloom-rebirth}) ne connaît que cette interface.
  */
 public interface AudioBackend extends Sfx.Sink {
 
     /** Démarre (ou remplace) la musique depuis un module MED MMD0/MMD1 brut. */
     void playMusic(byte[] module);
 
-    /** À appeler chaque frame : entretient le streaming de la musique. */
+    /** À appeler à chaque pas du jeu (50 par seconde) : le son de ce pas part vers la sortie. */
     void updateMusic();
 
     /** Libère les ressources audio. */

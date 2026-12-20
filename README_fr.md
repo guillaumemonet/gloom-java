@@ -68,24 +68,28 @@ Le garde-fou : `./gradlew checkLayout` vérifie que chaque offset de structure c
 Le copper, le blitter, la C2P, les registres audio Paula et les interruptions CIA n'ont pas
 d'équivalent utile ici. À la place, une **couche hôte** mince : l'affichage de la bibliothèque
 commune du studio ([amiga-port-kit](https://github.com/guillaumemonet/amiga-port-kit) : fenêtre OpenGL sur PC, vue OpenGL ES et
-pad tactile sur Android), plus OpenAL ou `AudioTrack` pour le son. Le moteur ne la connaît pas.
+pad tactile sur Android) et son son (OpenAL sur PC, `AudioTrack` sur Android). Le moteur ne la connaît pas.
 
-Le découplage est réel et mesurable : sur les ~13 500 lignes du portage, seuls **deux fichiers**
-dépendent de LWJGL (`host/Main`, `host/Audio`), le pont vers le kit tient en deux fichiers
+Le découplage est réel et mesurable : sur les ~13 500 lignes du portage, seul **un fichier**
+dépend de LWJGL (`host/Main`, pour les touches), le pont vers le kit tient en deux fichiers
 (`kit/gloom/kit/` : le fil du jeu et la conversion des images), et l'APK
 Android compile les **mêmes sources** que le desktop, sans une ligne dupliquée. Une interface
-suffit à isoler l'audio : `AudioBackend` — OpenAL sur PC, `AudioTrack` sur Android.
+suffit à isoler l'audio : `AudioBackend`, implémentée une seule fois par `KitAudio` sur le kit.
 
 ### L'audio refait à la manière de Paula
 
-Le son n'est pas délégué à une bibliothèque de plus haut niveau. Les échantillons sont au format
-Gloom (`[période][longueur en mots][PCM 8 bits signé]`), et la **période Paula** donne la fréquence
-de lecture (`3546895 / période`). Côté Android, les 4 voies DMA sont rejouées à la main, avec un
-pas en virgule fixe 16.16 et les mêmes règles d'attribution de voie (une libre, sinon la moins
-prioritaire, sinon rien) — puis mixées avec la musique dans un unique flux.
+Le son passe par la Paula du kit (quatre voies, période PAL, gauche et droite comme sur l'Amiga),
+la même sur PC et Android (`KitAudio`). Les échantillons sont au format Gloom
+(`[période][longueur en mots][PCM 8 bits signé]`) et gardent les règles d'attribution de voie de
+`playsfx` (une libre, sinon la première de priorité strictement plus basse, sinon rien). Le son
+suit le jeu : chaque pas à 50 Hz donne sa part de son à la sortie.
 
-La musique MED (MMD0/MMD1) est un lecteur écrit pour le portage : séquenceur + mixeur 4 voies,
-le replayer d'origine étant un blob 68k non portable.
+La musique MED (MMD0 à MMD3) est jouée par le lecteur OctaMED du kit, qui suit le replayer 68000
+d'origine de Gloom (`medplay`) instruction par instruction. L'original coupe la musique au début
+de la partie ; le portage la garde, les effets ont donc leurs quatre voies à eux.
+
+Les fichiers Crunch-Mania sont dépackés par le décodeur du kit (`kit-amiga`), vérifié octet pour
+octet contre l'ancien décodeur du portage sur tous les fichiers du jeu.
 
 ### Android : ce que la mesure a appris
 
@@ -173,9 +177,9 @@ disquettes.
 **Prérequis** : JDK 21 (la toolchain Gradle est figée dessus, et `jpackage` en vient) ; le wrapper
 Gradle (`./gradlew`) va chercher le bon Gradle. La bibliothèque commune du studio
 [amiga-port-kit](https://github.com/guillaumemonet/amiga-port-kit) doit se trouver à côté des
-portages (`ports/amiga-port-kit`) : elle est construite avec le jeu (`includeBuild`). Les natives
-OpenAL sont réglées sur Windows x64 ; pour Linux/macOS, changez `lwjglNatives` dans `build.gradle`
-et construisez **sur la plateforme cible**.
+portages (`ports/amiga-port-kit`) : elle est construite avec le jeu (`includeBuild`). Le kit
+apporte les natives LWJGL de la plateforme où il est construit : construisez **sur la plateforme
+cible**.
 
 **Contrôles** — `W`/`S` ou `↑`/`↓` avancer/reculer, `A`/`D` pas de côté, `←`/`→` tourner, `Ctrl` /
 `Espace` / `Entrée` ou le bouton gauche de la souris tirer et valider, `Échap` quitter. `F11` ou `Alt+Entrée` plein écran, `F12` rendu
@@ -232,7 +236,7 @@ donne la liste complète.
 
 | dossier | contenu |
 |---|---|
-| `src/gloom/` | le moteur : `Mem`, `M68k`, `Render`, `Objects`, `Player`, `Map`, `Events`, `Sfx`, `MedPlayer`… |
+| `src/gloom/` | le moteur : `Mem`, `M68k`, `Render`, `Objects`, `Player`, `Map`, `Events`, `Sfx`, `KitAudio`… |
 | `src/gloom/host/` | couche hôte : point d'entrée et audio (LWJGL), HUD, menus, séquenceur |
 | `kit/gloom/kit/` | le pont vers l'affichage du kit : fil du jeu, conversion des images, pad → commandes |
 | `src/gloom/data/` | sections `.data` de l'asm : tables précalculées, `objinfo` |

@@ -5,7 +5,7 @@ package gloom;
  *
  * L'original joue des échantillons 8 bits signés sur les 4 voies DMA de Paula (`playsfx`,
  * gloom.s:898 ; format `[période(2)][longueur-mots(2)][PCM]`). Côté hôte on délègue à un
- * {@link Sink} branchable ({@code gloom.host.Audio} via OpenAL) ; sans backend (tests headless)
+ * {@link Sink} branchable ({@code gloom.KitAudio}, le son du kit) ; sans backend (tests headless)
  * c'est un no-op. Le chargement des échantillons (port du sous-ensemble SFX de `loadfiles`,
  * gloom.s:9281) remplit les pointeurs de {@link Vars}.
  *
