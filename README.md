@@ -153,11 +153,15 @@ Gloom/
 └── gloom-java/     ← this Gradle project
 ```
 
-The disks are looked for in `-Dgloom.adf=<dir>`, `./adf`, `../adf`, then `~/.gloom-java/adf`. If
-they are missing, the game **offers** to download them from
-[Amiga Museum](https://amigamuseum.emu-france.info) (two archives, ~1.4 MB) — nothing without a yes.
-They are recognised by volume name (`gloomprog`, `gloomdata`): both the "[a]" and the ""
-releases work. `./gradlew checkDisks` mounts them without starting the game.
+Finding, importing and downloading the disks is the job of the studio's shared library
+([amiga-port-kit](../../amiga-port-kit), `config_adf.json` at the root of this repository): the studio
+logo while it looks for them, then, if they are missing, a screen to import your own `.adf` files or to
+download them from [Amiga Museum](https://amigamuseum.emu-france.info) (two archives, ~1.4 MB, checked
+by sha256 — Gloom Deluxe has been freeware since 2013) — nothing without a yes. Folders searched:
+`-Dport.adf.dir=<dir>`, `~/.amiga-ports/gloom/adf` (where imports and downloads go), `./adf`, `../adf`,
+then `-Dgloom.adf=<dir>` and the former `~/.gloom-java/adf`. The disks are recognised by volume name
+(`gloomprog`, `gloomdata`): both the "[a]" and the "" releases work. `./gradlew checkDisks`
+finds them without opening a window.
 
 Then, from `gloom-java/`:
 
@@ -199,7 +203,8 @@ D-pad or floating stick (switch at the top left) to move forward, back and turn.
 **OPTIONS** button opens the options screen during the game (rendering, theme, size, opacity,
 vibration…), which waits; **Back** closes it. A gamepad works as on PC and hides the touch pad.
 
-Android 14 minimum. On first run the app offers to download the disks (network needed that once only).
+Android 14 minimum. On first run the studio's launcher offers to import the disks (Android file
+picker) or to download them (network needed that once only).
 
 ---
 
@@ -236,7 +241,7 @@ lists them all.
 | `src/gloom/data/` | the asm's `.data` sections: precomputed tables, `objinfo` |
 | `src/gloom/tools/` | the verification harnesses |
 | `android/` | the Android module (compiles `../src` and `../kit` as is) |
-| `src/gloom/boot/` | reading the `.adf` floppy images (mounting, offered download) |
+| `src/gloom/boot/` | plugging the disks found by amiga-port-kit into the engine (`DiskSet` → `Assets`) |
 | `src/gloom/data/incbin/` | `gloom.s`'s compile-time `incbin`s (tables, built-in sprites) |
 
 ---
@@ -251,7 +256,8 @@ lists them all.
 ```
 
 The package holds the executable, the JRE and the jars — **not the game data** (see below). On
-first run the game finds the disks (`<app>/adf`, `~/.gloom-java/adf`) or offers to download them.
+first run the studio's launcher finds the disks (`<app>/adf`, `~/.amiga-ports/gloom/adf`…) or offers to
+import or download them.
 
 Ready-made binaries are on the
 [releases page](https://github.com/guillaumemonet/gloom-java/releases).

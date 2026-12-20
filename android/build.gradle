@@ -38,7 +38,7 @@ android {
                     'gloom/tools/**',                  // harnais de dev : AWT/ImageIO, hors APK
                     'gloom/host/Main.java',            // fenêtre du kit (GLFW) → GloomActivity + GameScreen
                     'gloom/host/DisplayTest.java',
-                    'gloom/host/DesktopAsk.java',      // Swing
+                    'gloom/host/DesktopBoot.java',     // lanceur Swing du kit → PortLauncherActivity
             ]
             resources.srcDirs = ['../src']                   // incbin de compilation (tables, sprites)
             resources.includes = ['gloom/data/incbin/*']
@@ -70,28 +70,29 @@ dependencies {
     implementation 'fr.eloane.kit:kit-amiga:0.9.0'              // Crunch-Mania (gloom.Decrunch)
 }
 
-/**
- * L'écran de jeu du kit lit l'identifiant du portage dans assets/config_adf.json. Gloom ne passe pas
- * (encore) par le lanceur du kit — ses disquettes restent à gloom.boot — : on n'y met que le nom et
- * l'identifiant, sans données.
- */
-abstract class PortIdAsset extends DefaultTask {
+/** Copie config_adf.json (racine du dépôt) dans les assets, où le lanceur du kit le lit. */
+abstract class PortConfigAsset extends DefaultTask {
+    @InputFile
+    abstract RegularFileProperty getConfig()
+
     @OutputDirectory
     abstract DirectoryProperty getOutputDir()
 
     @TaskAction
-    void write() {
+    void copy() {
         File out = outputDir.get().asFile
         out.mkdirs()
-        new File(out, 'config_adf.json').setText(
-                '{ "game": "Gloom", "id": "gloom", "data": { "required": false, "format": "none" } }\n', 'UTF-8')
+        java.nio.file.Files.copy(config.get().asFile.toPath(), new File(out, 'config_adf.json').toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
     }
 }
 
-def portIdAsset = tasks.register('portIdAsset', PortIdAsset)
+def portConfigAsset = tasks.register('portConfigAsset', PortConfigAsset) {
+    config = file('../config_adf.json')
+}
 
 androidComponents {
     onVariants(selector().all()) { variant ->
-        variant.sources.assets?.addGeneratedSourceDirectory(portIdAsset, { it.outputDir })
+        variant.sources.assets?.addGeneratedSourceDirectory(portConfigAsset, { it.outputDir })
     }
 }

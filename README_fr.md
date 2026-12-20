@@ -155,11 +155,15 @@ Gloom/
 └── gloom-java/     ← ce projet Gradle
 ```
 
-Les disquettes sont cherchées dans `-Dgloom.adf=<dossier>`, `./adf`, `../adf`, puis
-`~/.gloom-java/adf`. Si elles sont absentes, le jeu **propose** de les télécharger depuis
-[Amiga Museum](https://amigamuseum.emu-france.info) (deux archives, ~1,4 Mo) — rien sans un oui.
-Elles sont reconnues par leur nom de volume (`gloomprog`, `gloomdata`) : la version « [a] » comme
-la version «  » conviennent. `./gradlew checkDisks` les monte sans lancer le jeu.
+La recherche, l'import et le téléchargement des disquettes passent par la bibliothèque commune
+des portages ([amiga-port-kit](../../amiga-port-kit), `config_adf.json` à la racine du dépôt) : logo du
+studio pendant la recherche, puis, si elles manquent, un écran pour importer ses propres `.adf` ou
+les télécharger depuis [Amiga Museum](https://amigamuseum.emu-france.info) (deux archives, ~1,4 Mo,
+vérifiées par sha256 — Gloom Deluxe est un freeware depuis 2013) — rien sans un oui. Dossiers
+examinés : `-Dport.adf.dir=<dossier>`, `~/.amiga-ports/gloom/adf` (où vont imports et
+téléchargements), `./adf`, `../adf`, puis `-Dgloom.adf=<dossier>` et l'ancien `~/.gloom-java/adf`.
+Elles sont reconnues par leur nom de volume (`gloomprog`, `gloomdata`) : la version « [a] » comme la
+version «  » conviennent. `./gradlew checkDisks` les trouve sans ouvrir de fenêtre.
 
 Puis, depuis `gloom-java/` :
 
@@ -203,8 +207,8 @@ bouton **OPTIONS** ouvre l'écran des options pendant la partie (rendu, thème, 
 vibration…), qui attend ; **Retour** le referme. Une manette marche comme sur PC et cache le pad
 tactile.
 
-Android 14 minimum. Au premier lancement, l'application propose de télécharger les disquettes (réseau nécessaire cette
-fois-là seulement).
+Android 14 minimum. Au premier lancement, le lanceur du studio propose d'importer les disquettes
+(sélecteur de fichiers Android) ou de les télécharger (réseau nécessaire cette fois-là seulement).
 
 ---
 
@@ -242,7 +246,7 @@ donne la liste complète.
 | `src/gloom/data/` | sections `.data` de l'asm : tables précalculées, `objinfo` |
 | `src/gloom/tools/` | les harnais de vérification |
 | `android/` | module Android (compile `../src` et `../kit` tels quels) |
-| `src/gloom/boot/` | lecture des disquettes `.adf` (montage, téléchargement proposé) |
+| `src/gloom/boot/` | branchement sur le moteur des disquettes trouvées par amiga-port-kit (`DiskSet` → `Assets`) |
 | `src/gloom/data/incbin/` | les `incbin` de compilation de `gloom.s` (tables, sprites intégrés) |
 
 ---
@@ -257,8 +261,8 @@ donne la liste complète.
 ```
 
 Le paquet contient l'exécutable, le JRE et les jars — **pas les données** (voir ci-dessous). Au
-premier lancement, le jeu trouve les disquettes (`<appli>/adf`, `~/.gloom-java/adf`) ou propose de
-les télécharger.
+premier lancement, le lanceur du studio trouve les disquettes (`<appli>/adf`,
+`~/.amiga-ports/gloom/adf`…) ou propose de les importer ou de les télécharger.
 
 Les binaires prêts à l'emploi sont dans les
 [releases](https://github.com/guillaumemonet/gloom-java/releases).

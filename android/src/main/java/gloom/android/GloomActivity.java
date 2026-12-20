@@ -13,12 +13,13 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
-import java.io.File;
 import java.util.List;
 
+import fr.eloane.kit.data.DiskSet;
 import fr.eloane.kit.display.Button;
 import fr.eloane.kit.display.TouchKey;
 import fr.eloane.kit.display.android.GameScreen;
+import fr.eloane.kit.launcher.android.PortDisks;
 import gloom.Sfx;
 import gloom.boot.Boot;
 import gloom.kit.KitLink;
@@ -27,8 +28,8 @@ import gloom.kit.Session;
 /**
  * Point d'entrée Android — l'équivalent de {@code host.Main} côté desktop.
  *
- * Les disquettes d'abord (stockage privé ; absentes → on propose de les télécharger, rien sans un
- * oui), puis le jeu dans l'écran de la bibliothèque commune des portages (amiga-port-kit,
+ * Les disquettes ont été trouvées avant par le lanceur du kit ({@code PortLauncherActivity} :
+ * logo, import, téléchargement proposé), et lues ici par {@link PortDisks} ; puis le jeu dans l'écran de la bibliothèque commune des portages (amiga-port-kit,
  * {@link GameScreen}) : image et rendus, pad tactile habillé, manettes, écran « Options » en jeu.
  * Le jeu tourne sur son propre fil ({@link Session}, le même que sur desktop) ; aucune ligne de
  * moteur ici.
@@ -62,19 +63,14 @@ public final class GloomActivity extends Activity {
         root.setBackgroundColor(Color.BLACK);
         setContentView(root);
         immersive();
-        TextView status = message("Disquettes Gloom Deluxe...");
-        File adfDir = new File(getFilesDir(), "adf");
-        // Boot.ensure pose ses questions par boîtes de dialogue : jamais depuis le fil principal
-        new Thread(() -> {
-            System.setProperty("gloom.adf", adfDir.getAbsolutePath());
-            boolean ok = Boot.ensure(new AndroidAsk(this));
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                if (ok) play();
-                else status.setText("Disquettes absentes\n\nCopie les deux .adf de Gloom Deluxe dans\n"
-                        + adfDir.getAbsolutePath() + "\nou relance pour les telecharger.");
-            });
-        }, "gloom-disks").start();
+        // les disquettes ont été trouvées (ou importées / téléchargées) par le lanceur du kit
+        DiskSet disks = PortDisks.get(this);
+        if (disks.isEmpty()) {                           // ouverte sans passer par le lanceur
+            message("Disquettes Gloom Deluxe absentes\n\nRelance Gloom depuis son icone.");
+            return;
+        }
+        Boot.use(disks);
+        play();
     }
 
     private TextView message(String text) {

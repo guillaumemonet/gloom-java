@@ -1,6 +1,8 @@
 package gloom;
 
-import gloom.boot.Disks;
+import fr.eloane.kit.adf.AdfEntry;
+import fr.eloane.kit.data.DiskSet;
+import gloom.boot.Boot;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -20,7 +22,7 @@ import java.util.Map;
  *       ({@code sqr.bin}, {@code bullet*.bin}, {@code castrots*.bin}…). Ils font partie des sources,
  *       pas des disquettes : ils sont versionnés dans {@code src/gloom/data/incbin/} et lus sur le
  *       classpath.</li>
- *   <li><b>les disquettes Gloom Deluxe</b> ({@link Disks}), montées en mémoire — source normale de
+ *   <li><b>les disquettes Gloom Deluxe</b> ({@link DiskSet} du kit amiga-port-kit, cf. {@link Boot}) — source normale de
  *       toutes les données de jeu (maps, txts, objs, sfxs, pics, misc). Les fichiers compactés
  *       Crunch-Mania sont décompactés à la lecture ({@link #read}), sauf pour {@link Files#loadfile}
  *       qui reproduit lui-même le décompactage de l'original ({@link #readRaw}).</li>
@@ -37,8 +39,8 @@ public final class Assets {
     /** Dossier d'assets (mode développeur) — null en mode disquettes. Modifiable avant l'init. */
     public static Path root = resolveRoot();
 
-    /** Disquettes montées (mode normal). */
-    private static Disks disks;
+    /** Disquettes trouvées par le kit (mode normal). */
+    private static DiskSet disks;
 
     /** Où vivent les incbin de compilation sur le classpath. */
     private static final String INCBIN = "/gloom/data/incbin/";
@@ -65,8 +67,8 @@ public final class Assets {
 
     // ------------------------------------------------------------------ branchement des sources
 
-    /** Branche les disquettes montées par {@link gloom.boot.Boot}. */
-    public static void useDisks(Disks d) {
+    /** Branche les disquettes trouvées par le kit ({@link Boot}). */
+    public static void useDisks(DiskSet d) {
         disks = d;
     }
 
@@ -78,7 +80,7 @@ public final class Assets {
     /** Description lisible de la source (journal, harnais). */
     public static String describe() {
         if (root != null) return "dossier " + root.toAbsolutePath().normalize();
-        if (disks != null) return "disquettes " + disks.sources();
+        if (disks != null) return "disquettes " + disks.disks().stream().map(d -> d.source().toString()).toList();
         return "(aucune)";
     }
 
@@ -88,7 +90,7 @@ public final class Assets {
      */
     private static void autoMount() {
         if (!ready()) {
-            disks = Disks.locate();
+            disks = Boot.scan();
             if (disks != null) System.out.println("[Assets] " + describe());
         }
     }
@@ -163,16 +165,19 @@ public final class Assets {
             return p == null ? null : Files.readAllBytes(p);
         }
 
-        // 2) disquettes
+        // 2) disquettes (le kit cherche le fichier sur chacune, sans tenir compte de la casse)
         autoMount();
         if (disks == null) return null;
-        byte[] d = disks.read(clean);
-        if (d != null) return d;
+        while (clean.startsWith("/")) clean = clean.substring(1);
+        if (disks.exists(clean)) return disks.read(clean);
         String alias = ALIASES.get(clean.toLowerCase(Locale.ROOT));
-        if (alias != null) return disks.read(alias);
+        if (alias != null && disks.exists(alias)) return disks.read(alias);
         if (!hasDir) {                                            // repli par nom de base (cf. resolve)
-            String full = disks.findByBasename(clean);
-            if (full != null) return disks.read(full);
+            for (DiskSet.Disk d : disks.disks()) {
+                for (AdfEntry e : d.adf().walk()) {
+                    if (e.isFile() && e.name().equalsIgnoreCase(clean)) return d.adf().read(e);
+                }
+            }
         }
         return null;
     }

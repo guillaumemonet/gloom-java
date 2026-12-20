@@ -15,6 +15,8 @@ dependencies {
     implementation 'fr.eloane.kit:kit-audio-desktop:0.9.0'
     // dépackers : Crunch-Mania (gloom.Decrunch)
     implementation 'fr.eloane.kit:kit-amiga:0.9.0'
+    // lanceur : disquettes Gloom Deluxe (config_adf.json), logo, import, téléchargement (gloom.host.DesktopBoot)
+    implementation 'fr.eloane.kit:kit-launcher-desktop:0.9.0'
 }
 
 // Le portage conserve la disposition src/ NetBeans existante (pas src/main/java).
@@ -366,7 +368,7 @@ tasks.register('gameFlowTest', JavaExec) {
 // IMPORTANT : les données de Gloom ne sont PAS redistribuables. Le paquet n'embarque que le
 // moteur et les incbin de compilation de gloom.s ; au premier lancement, le jeu cherche les deux
 // disquettes Gloom Deluxe ($APPDIR/adf, ~/.gloom-java/adf…) et, si elles manquent, PROPOSE de les
-// télécharger (Amiga Museum) dans ~/.gloom-java/adf — rien sans un oui (cf. gloom.boot.DiskFetch).
+// télécharger (Amiga Museum) dans ~/.amiga-ports/gloom/adf — rien sans un oui (lanceur du kit, cf. gloom.boot).
 // ===========================================================================
 def jpackageInputDir = layout.buildDirectory.dir('jpackage-input')
 def jpackageOutDir = layout.buildDirectory.dir('jpackage')
@@ -430,17 +432,16 @@ tasks.register('jpackageInstaller', Exec) {
 // Source des données : disquettes Gloom Deluxe (-Dgloom.adf=dossier, sinon ./adf, ../adf,
 // ~/.gloom-java/adf) ou, en mode développeur, un dossier (-Dgloom.assets=../GloomAmiga).
 tasks.withType(JavaExec).configureEach {
-    systemProperties System.getProperties().subMap(['gloom.adf', 'gloom.assets', 'gloom.noDownload'])
+    systemProperties System.getProperties().subMap(['gloom.adf', 'gloom.assets', 'port.adf.dir'])
 }
 
-// Monte les disquettes (propose le téléchargement si absentes) et dit ce qu'on y trouve.
+// Trouve les disquettes par le kit (sans fenêtre, sans rien demander) et dit lesquelles.
 tasks.register('checkDisks', JavaExec) {
     group = 'verification'
-    description = 'Trouve/monte les disquettes Gloom Deluxe (.adf). Doit les lister.'
+    description = 'Trouve les disquettes Gloom Deluxe (.adf) par le kit, sans fenetre. Doit les lister.'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'gloom.boot.Boot'
     workingDir = assetRoot
-    standardInput = System.in
 }
 
 // Gloom Deluxe : panneau HUD (smallfont2.bin) + arme à l'écran (gun.bin). PNG deluxe_hud.png.
@@ -461,4 +462,9 @@ tasks.register('releaseZip', Zip) {
     from(jpackageOutDir.map { it.dir('Gloom') }) { into 'Gloom' }
     archiveFileName = 'Gloom-0.8-windows-x64.zip'
     destinationDirectory = layout.buildDirectory.dir('release')
+}
+
+// config_adf.json (racine du dépôt) : les disquettes attendues, lues par le lanceur du kit
+tasks.named('processResources') {
+    from('config_adf.json')
 }
