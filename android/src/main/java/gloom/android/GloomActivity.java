@@ -20,7 +20,7 @@ import fr.eloane.kit.display.Button;
 import fr.eloane.kit.display.TouchKey;
 import fr.eloane.kit.display.android.GameScreen;
 import fr.eloane.kit.launcher.android.PortDisks;
-import gloom.Sfx;
+import gloom.engine.Sound;
 import gloom.boot.Boot;
 import gloom.kit.KitLink;
 import gloom.kit.Session;
@@ -100,14 +100,14 @@ public final class GloomActivity extends Activity {
         new Thread(() -> {
             // À partir d'ici seulement on touche au moteur : Font, Menu, Hud… chargent des assets
             // dans leurs initialiseurs statiques.
-            Sfx.loadSamples();
+            Sound.load();
             KitAudio a = new KitAudio(fr.eloane.kit.audio.android.AndroidAudio.open());
-            Sfx.setSink(a);
+            Sound.setSink(a);
             a.playMusic(loadModule("sfxs/med1"));
             audio = a;
             a.pause(!resumed);                           // activité déjà en pause : silence
             new Session(link, W, H, a, "PORTAGE JAVA - ANDROID").run();
-            Sfx.setSink(null);
+            Sound.setSink(null);
             a.shutdown();
             audio = null;
             runOnUiThread(() -> {                        // le jeu a quitté (EXIT, ou MENU au menu)

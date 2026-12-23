@@ -1,12 +1,11 @@
 package gloom.kit;
 
 import gloom.AudioBackend;
-import gloom.Mem;
-import gloom.Vars;
 import gloom.host.Font;
 import gloom.host.Game;
 import gloom.host.LevelScene;
 import gloom.host.Menu;
+import gloom.host.Screen;
 
 /**
  * Le fil du jeu, commun au desktop et à Android (équivalent de entrypoint/mainloop de gloom.s) :
@@ -48,7 +47,7 @@ public final class Session {
                 if (!link.frame() || link.consumeBack()) return;
                 menu.update(link.up(), link.down(), link.fire());
                 menu.render();
-                present(Mem.l(Vars.cop));
+                present(Screen.fb);
             }
             if (menu.selectedAction == Menu.Action.EXIT) return;
             if (menu.selectedAction == Menu.Action.ABOUT) { about(); continue; }
@@ -66,7 +65,7 @@ public final class Session {
             scene.setInput(link.joyx(), link.joyy(), link.joyb(), link.joys());
             scene.tick();
             scene.renderFrame();
-            present(Mem.l(Vars.cop));
+            present(Screen.fb);
         }
     }
 
@@ -85,7 +84,7 @@ public final class Session {
             game.update(link.fire());
             if (!map.equals(game.currentMap)) link.reset();  // niveau suivant chargé : pas de rattrapage
             game.render();
-            present(Mem.l(Vars.cop));
+            present(Screen.fb);
             if (game.over) { waitFire(game); return; }      // écran de fin puis retour menu
         }
     }
@@ -95,7 +94,7 @@ public final class Session {
         boolean prev = true;
         while (link.frame() && !link.consumeBack()) {
             game.render();
-            present(Mem.l(Vars.cop));
+            present(Screen.fb);
             boolean fire = link.fire();
             if (fire && !prev) return;
             prev = fire;
@@ -106,8 +105,8 @@ public final class Session {
         boolean prev = true;
         link.consumeBack();
         while (link.frame() && !link.consumeBack()) {
-            int fb = Mem.l(Vars.cop);
-            for (int i = 0; i < w * h; i++) Mem.ww(fb + i * 2, 0);
+            int[] fb = Screen.fb;
+            java.util.Arrays.fill(fb, 0, w * h, 0);
             Font.drawCenteredBig(fb, w, h, h / 2 - 46, "GLOOM", 0xf00);
             Font.drawCentered(fb, w, h, h / 2 - 14, "BLACK MAGIC SOFTWARE 1995", 0x0f0);
             Font.drawCentered(fb, w, h, h / 2 - 2, portLine, 0x0ff);
@@ -125,13 +124,12 @@ public final class Session {
      * pics/blackmagic, puis attente). Affiché ~2,4 s (120 pas) ou jusqu'à l'appui-feu / SELECT.
      */
     private void showLogo() {
-        gloom.Render.setupFramebuffer(w, h);
-        int fb = Mem.l(Vars.cop);
-        gloom.Iff logo;
+        int[] fb = Screen.setup(w, h);
+        gloom.res.Picture logo;
         try {
-            logo = gloom.Iff.decode(gloom.Assets.incbin("pics/blackmagic"),
-                                    gloom.Assets.incbin("pics/blackmagic.pal"));
-        } catch (RuntimeException e) { return; }            // pas de logo → on passe directement au menu
+            logo = gloom.res.Picture.decode(gloom.Assets.read("pics/blackmagic"),
+                                            gloom.Assets.read("pics/blackmagic.pal"));
+        } catch (RuntimeException | java.io.IOException e) { return; }            // pas de logo → on passe directement au menu
         logo.blitTo(fb, w, h);
         boolean prevFire = true;                            // ignore un feu déjà tenu
         for (int f = 0; f < 120 && link.frame() && !link.consumeBack(); f++) {
@@ -143,7 +141,7 @@ public final class Session {
     }
 
     /** Pose une image ET fait avancer le streaming de la musique MED (sans thread). */
-    private void present(int fb) {
+    private void present(int[] fb) {
         if (audio != null) audio.updateMusic();
         link.present(fb);
     }

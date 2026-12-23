@@ -1,7 +1,6 @@
 package gloom.host;
 
 import gloom.Assets;
-import gloom.Mem;
 
 /**
  * Une animation au format Gloom (*anim*), lue côté hôte pour les surimpressions Deluxe
@@ -59,7 +58,7 @@ public final class Anim {
      * Dessine l'image f, coin haut-gauche en (x, y), sans mise à l'échelle (drawchunky Deluxe :
      * les handles sont ignorés). Découpage au rectangle [0,clipW[×[clipY0,clipY1[.
      */
-    public void blit(int fb, int stride, int clipW, int clipY0, int clipY1, int f, int x, int y) {
+    public void blit(int[] fb, int stride, int clipW, int clipY0, int clipY1, int f, int x, int y) {
         int fw = w[f], fh = h[f];
         byte[] p = px[f];
         for (int c = 0; c < fw; c++) {
@@ -70,7 +69,7 @@ public final class Anim {
                 if (v == 0 || rgb[v] < 0) continue;
                 int sy = y + r;
                 if (sy < clipY0 || sy >= clipY1) continue;
-                Mem.ww(fb + (sy * stride + sx) * 2, rgb[v]);
+                fb[sy * stride + sx] = rgb[v] & 0xffff;
             }
         }
     }
@@ -83,7 +82,7 @@ public final class Anim {
      * ({@link #TRANSPARENT}, surimpression Rebirth) il écrit {@link #SHADOW}. Découpage à
      * [0,viewW[×[0,viewH[.
      */
-    public void project(int fb, int stride, int viewW, int viewH, double focal, int f,
+    public void project(int[] fb, int stride, int viewW, int viewH, double focal, int f,
                         int X, int Y, int Z, int scale, boolean darken) {
         double s = scale / 256.0, F = focal;
         double k = s * F / Z;                                        // pixels écran par pixel image
@@ -101,11 +100,11 @@ public final class Anim {
                 if (r < 0 || r >= fh) continue;
                 int v = p[c * fh + r] & 0xff;
                 if (v == 0 || rgb[v] < 0) continue;
-                int a = fb + (sy * stride + sx) * 2;
-                if (!darken) Mem.ww(a, rgb[v]);
+                int a = sy * stride + sx;
+                if (!darken) fb[a] = rgb[v] & 0xffff;
                 else {
-                    int old = Mem.uw(a);
-                    Mem.ww(a, (old & TRANSPARENT) != 0 ? SHADOW : (old >> 1) & 0x777);
+                    int old = fb[a];
+                    fb[a] = (old & TRANSPARENT) != 0 ? SHADOW : (old >> 1) & 0x777;
                 }
             }
         }

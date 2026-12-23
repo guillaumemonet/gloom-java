@@ -10,13 +10,13 @@ repositories {
 dependencies {
     // bibliothèque commune des portages (ports/amiga-port-kit) : la fenêtre du jeu (OpenGL calé
     // sur l'écran, rendus net/lissé/scanlines/CRT, plein écran, manettes)
-    implementation 'fr.eloane.kit:kit-display-desktop:0.9.0'
+    implementation 'fr.eloane.kit:kit-display-desktop:0.12.0'
     // son : mélangeur, Paula, lecteur OctaMED calqué sur medplay, sortie OpenAL (gloom.KitAudio)
-    implementation 'fr.eloane.kit:kit-audio-desktop:0.9.0'
+    implementation 'fr.eloane.kit:kit-audio-desktop:0.12.0'
     // dépackers : Crunch-Mania (gloom.Decrunch)
-    implementation 'fr.eloane.kit:kit-amiga:0.9.0'
+    implementation 'fr.eloane.kit:kit-amiga:0.12.0'
     // lanceur : disquettes Gloom Deluxe (config_adf.json), logo, import, téléchargement (gloom.host.DesktopBoot)
-    implementation 'fr.eloane.kit:kit-launcher-desktop:0.9.0'
+    implementation 'fr.eloane.kit:kit-launcher-desktop:0.12.0'
 }
 
 // Le portage conserve la disposition src/ NetBeans existante (pas src/main/java).
@@ -77,163 +77,6 @@ tasks.register('run2', JavaExec) {
     systemProperty 'engine', 'gloom2'
 }
 
-// Vérification de la disposition mémoire (garde-fou de non-régression du portage).
-// Doit afficher « TOUT OK ».
-tasks.register('checkLayout', JavaExec) {
-    group = 'verification'
-    description = 'Vérifie la disposition mémoire du portage (doit afficher TOUT OK)'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.CheckLayout'
-    workingDir = assetRoot
-}
-
-// Sous-système 01 — Math fondamental : harnais de cohérence (RNG, calcangle, findanglesign).
-// Doit afficher « TOUT OK ».
-tasks.register('mathTest', JavaExec) {
-    group = 'verification'
-    description = 'Contrôle de cohérence du sous-système 01 (math). Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.MathTest'
-    workingDir = assetRoot
-}
-
-// Sous-système 02 — Allocateur + listes chaînées + tables précalc. Doit afficher « TOUT OK ».
-tasks.register('listTest', JavaExec) {
-    group = 'verification'
-    description = 'Contrôle de cohérence du sous-système 02 (alloc/listes/tables). Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.ListTest'
-    workingDir = assetRoot
-}
-
-// Sous-système 03 — Palettes & ombrage. Doit afficher « TOUT OK ».
-tasks.register('paletteTest', JavaExec) {
-    group = 'verification'
-    description = 'Contrôle de cohérence du sous-système 03 (palettes/darktable). Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.PaletteTest'
-    workingDir = assetRoot
-}
-
-// Sous-système 04b — Chargement map & textures. Doit afficher « TOUT OK ».
-tasks.register('mapTest', JavaExec) {
-    group = 'verification'
-    description = 'Contrôle de cohérence du sous-système 04b (loadfile/initmap/textures). Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.MapTest'
-    workingDir = assetRoot
-}
-
-// Sous-système 04c — Événements & géométrie dynamique. Doit afficher « TOUT OK ».
-tasks.register('eventTest', JavaExec) {
-    group = 'verification'
-    description = 'Contrôle de cohérence du sous-système 04c (events/doors/rotpolys/anims). Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.EventTest'
-    workingDir = assetRoot
-}
-
-// Sous-système 05a — Caméra + collecte des murs visibles. Doit afficher « TOUT OK ».
-tasks.register('renderTest', JavaExec) {
-    group = 'verification'
-    description = 'Contrôle de cohérence du sous-système 05a (caméra/makewalls/makeoutlist). Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.RenderTest'
-    workingDir = assetRoot
-}
-
-// Sous-système 05b — Rasterisation des murs → framebuffer (+ PNG render05b.png).
-tasks.register('renderWallTest', JavaExec) {
-    group = 'verification'
-    description = 'Rasterise un mur synthétique vers framebuffer (castwalls/renderwalls). Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.RenderWallTest'
-    workingDir = assetRoot
-}
-
-// Sous-système 05c-1 — Scène complète : murs + sol + plafond (+ PNG render05c.png).
-tasks.register('renderSceneTest', JavaExec) {
-    group = 'verification'
-    description = 'Rend une scène (murs+sol+plafond perspective). Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.RenderSceneTest'
-    workingDir = assetRoot
-}
-
-// Sous-système 05c-2 — Sprites + strips see-through + sang (+ PNG render05c2.png).
-tasks.register('renderObjTest', JavaExec) {
-    group = 'verification'
-    description = 'Rend sprites/strips/sang (drawshapes/drawobj*/drawblood). Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.RenderObjTest'
-    workingDir = assetRoot
-}
-
-// Rendu headless d'une VRAIE map → level.png (sans fenêtre). -Dmap=com1_1 -Dtile=2
-tasks.register('levelRenderTest', JavaExec) {
-    group = 'verification'
-    description = 'Charge une vraie map et rend une frame en PNG (level.png). Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.LevelRenderTest'
-    workingDir = assetRoot
-    systemProperties System.getProperties().subMap(['map', 'tile', 'w', 'h', 'engine'])
-}
-
-// Sous-système 08a — Objets : harnais ObjTest (sprite/strip/sang synthétiques).
-tasks.register('objTest', JavaExec) {
-    group = 'verification'
-    description = 'Sprites/objets synthétiques. Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.RenderObjTest'
-    workingDir = assetRoot
-}
-
-// Sous-systèmes 07/08b — déplacement joueur (collision murs) + IA monstre. PNG move.png.
-tasks.register('moveTest', JavaExec) {
-    group = 'verification'
-    description = 'Déplacement joueur + collision + chasse monstre. Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.MoveTest'
-    workingDir = assetRoot
-}
-
-// Tir : balle joueur (checkfire/shoot/firelogic) + dégâts/mort + tir monstre (fire1). PNG fire.png.
-tasks.register('fireTest', JavaExec) {
-    group = 'verification'
-    description = 'Tir joueur + collision balle/monstre + tir monstre. Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.FireTest'
-    workingDir = assetRoot
-}
-
-// Gore/sparks : étincelles d'impact + sang/gibs à la mort + décals au sol. PNG gore.png.
-tasks.register('goreTest', JavaExec) {
-    group = 'verification'
-    description = 'Étincelles + sang + gibs + décals de gore. Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.GoreTest'
-    workingDir = assetRoot
-}
-
-// Sous-système 08e — Événements de zone (checkevent → portes/téléport/sortie). PNG aucun.
-tasks.register('gameEventTest', JavaExec) {
-    group = 'verification'
-    description = 'Declenchement evenement par zone (checkevent). Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.GameEventTest'
-    workingDir = assetRoot
-    systemProperties System.getProperties().subMap(['map', 'tile'])
-}
-
-// IA spécifiques des monstres (baldy/terra/ghoul/phantom/demon/lizard/troll).
-tasks.register('monsterTest', JavaExec) {
-    group = 'verification'
-    description = 'IA spécifiques des monstres. Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.MonsterTest'
-    workingDir = assetRoot
-}
-
 // Lecteur de musique MED (MMD0/MMD1) : mixe sfxs/med1 → WAV + vérifie l'audio.
 tasks.register('medTest', JavaExec) {
     group = 'verification'
@@ -250,111 +93,6 @@ tasks.register('saveTest', JavaExec) {
     description = 'Sauvegarde + reprise par point de contrôle. Doit afficher TOUT OK.'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'gloom.tools.SaveTest'
-    workingDir = assetRoot
-}
-
-// Boss : dragon (mort → victoire) + deathhead (aspiration d'âme).
-tasks.register('bossTest', JavaExec) {
-    group = 'verification'
-    description = 'Comportements spéciaux des boss. Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.BossTest'
-    workingDir = assetRoot
-}
-
-// Palette objets : pas de « saut » entre niveaux (rechargement des monstres par niveau).
-tasks.register('paletteJumpTest', JavaExec) {
-    group = 'verification'
-    description = 'Palette des monstres stable entre niveaux. Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.PaletteJumpTest'
-    workingDir = assetRoot
-}
-
-// Powerups : ramassage → effet (thermo/invisi/bouncy/invinc/arme).
-tasks.register('powerupTest', JavaExec) {
-    group = 'verification'
-    description = 'Powerups : ramassage et effet. Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.PowerupTest'
-    workingDir = assetRoot
-}
-
-// Sous-système 09 — Audio : chargement échantillons + distribution SFX (sans OpenAL).
-tasks.register('audioTest', JavaExec) {
-    group = 'verification'
-    description = 'Audio : chargement SFX + format + distribution. Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.AudioTest'
-    workingDir = assetRoot
-}
-
-// Smoke OpenAL : init backend + joue quelques sons.
-tasks.register('audioSmoke', JavaExec) {
-    group = 'verification'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.AudioSmoke'
-    workingDir = assetRoot
-}
-
-// Diagnostic : décode le sprite balle (palette) sur 2 niveaux.
-tasks.register('weaponPal', JavaExec) {
-    group = 'verification'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.WeaponPalTest'
-    workingDir = assetRoot
-}
-
-// Diagnostic : dump menu/story/HUD en PNG.
-tasks.register('uiShot', JavaExec) {
-    group = 'verification'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.UiShotTest'
-    workingDir = assetRoot
-    systemProperties System.getProperties().subMap(['w', 'h'])
-}
-
-// Diagnostic : décode l'image titre IFF → title.png.
-tasks.register('iffTest', JavaExec) {
-    group = 'verification'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.IffTest'
-    workingDir = assetRoot
-}
-
-// Décompression Crunch-Mania (CrM2) : décrunche txts/roof1 → roof1.png.
-tasks.register('decrunchTest', JavaExec) {
-    group = 'verification'
-    description = 'Decompression Crunch-Mania (roof1). Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.DecrunchTest'
-    workingDir = assetRoot
-}
-
-// Mort du joueur : playerdie→playerdeath→respawn→playerlogic0 + game over.
-tasks.register('deathTest', JavaExec) {
-    group = 'verification'
-    description = 'Mort du joueur (respawn + game over). Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.DeathTest'
-    workingDir = assetRoot
-}
-
-// Régression : ouverture de porte (dodoors appelé par tick).
-tasks.register('doorTest', JavaExec) {
-    group = 'verification'
-    description = 'Ouverture de porte (exec_opendoor + dodoors). Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.DoorTest'
-    workingDir = assetRoot
-}
-
-// Sous-système 10 — Flot de jeu : script → enchaînement des niveaux.
-tasks.register('gameFlowTest', JavaExec) {
-    group = 'verification'
-    description = 'Flot de jeu (script, enchainement niveaux, finished). Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.GameFlowTest'
     workingDir = assetRoot
 }
 
@@ -392,7 +130,7 @@ def jpackageArgs = { String type ->
     [jpackageTool.absolutePath,
      '--type', type,
      '--name', 'Gloom',
-     '--app-version', '0.8',
+     '--app-version', '0.9',
      '--vendor', 'Guillaume Monet',
      '--copyright', 'Moteur (c) Black Magic Software 1995 - portage Java Guillaume Monet',
      '--description', 'Gloom - portage Java du moteur Amiga, par Guillaume Monet',
@@ -417,7 +155,7 @@ tasks.register('jpackage', Exec) {
     doLast {
         def root = jpackageOutDir.get().dir('Gloom').asFile
         println "App native créée : ${root}" + (isWindows ? '\\Gloom.exe' : '/bin/Gloom')
-        println "→ Au premier lancement, le jeu cherche les disquettes Gloom Deluxe (ou propose de les télécharger)."
+        println "→ Au premier lancement, le jeu cherche les disquettes Gloom Deluxe (ou propose de les importer)."
     }
 }
 
@@ -444,27 +182,30 @@ tasks.register('checkDisks', JavaExec) {
     workingDir = assetRoot
 }
 
-// Gloom Deluxe : panneau HUD (smallfont2.bin) + arme à l'écran (gun.bin). PNG deluxe_hud.png.
-tasks.register('deluxeHudTest', JavaExec) {
-    group = 'verification'
-    description = 'Panneau HUD + arme Deluxe sur une vraie scene. Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.DeluxeHudTest'
-    workingDir = assetRoot
-    systemProperties System.getProperties().subMap(['map', 'tile'])
-}
-
 // Archive de release Windows : l'app native zippée → build/release/Gloom-<version>-windows-x64.zip
 tasks.register('releaseZip', Zip) {
     group = 'distribution'
     description = 'Zippe l\'app native (jpackage) pour une release GitHub'
     dependsOn tasks.named('jpackage')
     from(jpackageOutDir.map { it.dir('Gloom') }) { into 'Gloom' }
-    archiveFileName = 'Gloom-0.8-windows-x64.zip'
+    archiveFileName = 'Gloom-0.9-windows-x64.zip'
     destinationDirectory = layout.buildDirectory.dir('release')
 }
 
 // config_adf.json (racine du dépôt) : les disquettes attendues, lues par le lanceur du kit
 tasks.named('processResources') {
     from('config_adf.json')
+}
+
+// Traces de non-régression du moteur (gloom.tools.Trace) : chaque niveau du script joué avec des
+// entrées reproductibles, une ligne de CRC par image. -Dtrace.record=dossier / -Dtrace.check=dossier,
+// -Dtrace.ticks=N, -Dtrace.only=carte. Doit afficher « TOUT OK » en mode check.
+tasks.register('trace', JavaExec) {
+    group = 'verification'
+    description = 'Traces moteur : -Dtrace.check=traces (TOUT OK attendu) ou -Dtrace.record=dossier'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'gloom.tools.Trace'
+    workingDir = assetRoot
+    maxHeapSize = '2g'
+    systemProperties System.getProperties().findAll { it.key.toString().startsWith('trace.') || it.key == 'engine' }
 }

@@ -3,16 +3,16 @@
 *Read this in [French](README_fr.md).*
 
 A Java port of **Gloom** (Black Magic Software, Amiga 1995), the first Doom clone to ship on the
-Amiga. The engine is rewritten **line by line from the original 68020 assembly**
-([earok/GloomAmiga](https://github.com/earok/GloomAmiga)) — no emulator, no reinterpretation: the
-Java code follows the asm instruction by instruction, and the `.s` sources stay the reference
-whenever something is in doubt.
+Amiga. The engine is rewritten **from the original 68020 assembly**
+([earok/GloomAmiga](https://github.com/earok/GloomAmiga)) as plain Java — no emulator, no simulated
+68k memory or registers, no reinterpretation: every routine keeps the asm's rules and arithmetic,
+and the `.s` sources stay the reference whenever something is in doubt.
 
 The original engine is a software rasteriser that "draws" its scene into a **copperlist**: one
 colour-register poke per pixel, replayed to the screen by the Amiga copper. The port throws that
-display path away — it renders into a plain RGB framebuffer — and keeps what matters: the memory,
-the arithmetic, the data formats and the game rules, taken from the assembly rather than guessed
-at again.
+display path away — it renders into a plain RGB framebuffer — and keeps what matters: the
+arithmetic, the data formats and the game rules, taken from the assembly rather than guessed at
+again.
 
 ![Title screen](docs/img/ecran-titre.png)
 
@@ -48,20 +48,25 @@ same rasteriser — only the focal length and the ray table differ.
 
 ## Porting decisions
 
-### 68k RAM as a plain byte array
+### A native engine, faithful to the asm
 
-All of the game's memory is **one flat, big-endian 64 MB `byte[]`** (`gloom.Mem`). Registers
-`d0-d7`/`a0-a6` become `int`s, and every access goes through typed helpers (`Mem.b/w/l`, `ub/uw`,
-`wb/ww/wl`) that reproduce 68k byte order and arithmetic. `gloom.M68k` covers the rest (`swap`,
-`muls/mulu`, `divs/divu`, sign extension, `.w` shifts).
+The engine (`gloom.engine`) is ordinary Java: typed objects (`Obj`, `Zone`, `Door`, `Blood`…),
+lists, and a framebuffer of `int`s. Nothing emulates the 68k: no memory array, no registers, no
+addresses. What the port does keep is everything that changes what you see:
 
-This is what makes the line-by-line port possible: a struct from the asm stays at **the same
-address and the same offset** it had originally, quirks included. And there are quirks — in Gloom,
-`ob_nxvec` and `ob_lives` are the **same word** (`rs.w 0`), as are `ob_nzvec` and `ob_infra`. A
-"clean" port would have split those fields and broken the game silently.
+- **16.16 fixed point** for positions and vectors, with the asm's habit of writing only the high
+  word of a long (`Fixed`, `Obj.xw()`…): the fraction stays where the original left it.
+- **Object pools that reuse their nodes without clearing them**, like Exec lists: a recycled
+  object keeps its stale fields, and some behaviours depend on it.
+- **Fields shared by the original structs** (in Gloom, `ob_nxvec` and `ob_lives` are the same
+  word, as are `ob_nzvec` and `ob_infra`) are one field in Java too.
+- **Textures and sprites read inside their file**: when the original reads past the end of a
+  picture, the port reads the same bytes.
+- The **two random generators** and the exact order in which each routine draws from them.
 
-The safety net: `./gradlew checkLayout` checks every struct offset against the `.s` file. It has to
-print `TOUT OK`.
+The engine was first ported line by line on top of an emulated 68k memory, then rewritten natively.
+Both engines ran side by side on golden traces (see *How it's verified*) until they agreed on every
+frame, and only then was the old one removed.
 
 ### What is NOT ported: the hardware layer
 
@@ -70,7 +75,7 @@ equivalent here. In their place sits a thin **host layer**: the display of the s
 library ([amiga-port-kit](https://github.com/guillaumemonet/amiga-port-kit): OpenGL window on PC, OpenGL ES view and touch pad on
 Android) and its sound (OpenAL on PC, `AudioTrack` on Android). The engine knows nothing about it.
 
-The decoupling is real and measurable: out of the port's ~13,500 lines, only **one file** depends
+The decoupling is real and measurable: out of the port's ~6,200 lines, only **one file** depends
 on LWJGL (`host/Main`, for the keys), the bridge to the kit is two files (`kit/gloom/kit/`: the
 game thread and the frame conversion), and the Android APK
 compiles the **same sources** as the desktop build, without a single duplicated line. One
@@ -107,7 +112,7 @@ instrumenting rather than guessing:
 - **Gloom Deluxe status panel and on-screen gun**: 320×224 view with the 320×16 panel below
   (health, lives, weapon power, mega gauge, scrolling messages), gun with walking bob and per-weapon
   muzzle flash — read from the disk's `smallfont2.bin`/`gun.bin` and drawn after Deluxe's `gloom2`
-  code (`./gradlew deluxeHudTest`).
+  code.
 - **Levels chain together**: title screen, menu, story screens, the full campaign driven by the
   original script, checkpoints and resume ("CONTINUE FROM…").
 - **Movement and collision** following the asm's rules (sliding along walls, crushing), all five
@@ -125,7 +130,7 @@ instrumenting rather than guessing:
 - **Audio**: every effect, the monsters' ambient voices, and the MED music.
 - **Display** (studio kit): renderings (sharp, smooth, scanlines, CRT), full screen, gamepads,
   pace in step with the screen; on Android a touch pad dressed as an Amiga 1200.
-- **Android**: an APK of the 2D engine, touch pad, disks fetched on first run.
+- **Android**: an APK of the 2D engine, touch pad, disks imported on first run.
 
 ## What's missing
 
@@ -142,26 +147,25 @@ instrumenting rather than guessing:
 
 ### From source
 
-The game data is read **straight from the two Gloom Deluxe floppy images** (`.adf`), mounted in
-memory — nothing is extracted to disk. Crunch-Mania packed files are unpacked on read. The only
+The game data is read **straight from the two original Gloom Deluxe floppy images**, the SPS
+preservation dumps (`.ipf`, release 1330, or the zip that holds them), mounted in memory by
+amiga-port-kit — nothing is extracted to disk. Crunch-Mania packed files are unpacked on read. The only
 files shipped are `gloom.s`'s compile-time `incbin`s (tables and built-in sprites,
 `src/gloom/data/incbin/`), which are part of the sources.
 
 ```
 Gloom/
-├── adf/            ← Gloom Deluxe (Disk 1 of 2).adf + (Disk 2 of 2).adf
+├── adf/            ← Gloom Deluxe (1996)(Guildhall)[68020][1330].zip (the two SPS .ipf)
 └── gloom-java/     ← this Gradle project
 ```
 
-Finding, importing and downloading the disks is the job of the studio's shared library
+Finding and importing the disks is the job of the studio's shared library
 ([amiga-port-kit](../../amiga-port-kit), `config_adf.json` at the root of this repository): the studio
-logo while it looks for them, then, if they are missing, a screen to import your own `.adf` files or to
-download them from [Amiga Museum](https://amigamuseum.emu-france.info) (two archives, ~1.4 MB, checked
-by sha256 — Gloom Deluxe has been freeware since 2013) — nothing without a yes. Folders searched:
-`-Dport.adf.dir=<dir>`, `~/.amiga-ports/gloom/adf` (where imports and downloads go), `./adf`, `../adf`,
-then `-Dgloom.adf=<dir>` and the former `~/.gloom-java/adf`. The disks are recognised by volume name
-(`gloomprog`, `gloomdata`): both the "[a]" and the "" releases work. `./gradlew checkDisks`
-finds them without opening a window.
+logo while it looks for them, then, if they are missing, a screen to import your own copy. Nothing is
+downloaded. Folders searched: `-Dport.adf.dir=<dir>`, `~/.amiga-ports/gloom/adf` (where imports go),
+`./adf`, `../adf`, then `-Dgloom.adf=<dir>` and the former `~/.gloom-java/adf`. The disks are
+recognised by volume name (`gloomprog`, `gloomdata`) and checked by sha256; cracked releases are not
+supported. `./gradlew checkDisks` finds them without opening a window.
 
 Then, from `gloom-java/`:
 
@@ -204,30 +208,28 @@ D-pad or floating stick (switch at the top left) to move forward, back and turn.
 vibration…), which waits; **Back** closes it. A gamepad works as on PC and hides the touch pad.
 
 Android 14 minimum. On first run the studio's launcher offers to import the disks (Android file
-picker) or to download them (network needed that once only).
+picker); the app needs no network access.
 
 ---
 
 ## How it's verified
 
 There are no unit tests in the usual sense: the reference isn't a specification, it's an assembly
-file. So each subsystem has its own **harness**, which replays a scenario and compares the behaviour
-to what the asm describes. About thirty in total, all under `src/gloom/tools/`:
+file. The safety net is a set of **golden traces** (`traces/`): every level of the campaign is
+played for 1,200 frames with scripted random input, and each frame's framebuffer, objects, blood,
+gibs, zones and player state are hashed. The traces were recorded with the line-by-line port; the
+native engine has to reproduce them exactly.
 
 ```bash
-./gradlew checkLayout        # memory layout: every offset against the .s
-./gradlew mathTest           # RNG, angles, calcangle
-./gradlew mapTest            # map and texture loading
-./gradlew goreTest           # blood, gibs, decals, flinch → gore.png
-./gradlew monsterTest        # AI per monster type
-./gradlew bossTest           # dragon and deathhead
-./gradlew powerupTest        # powerups, messages, animated objects, soul suck
-./gradlew medTest            # MED player → med1.wav
-./gradlew levelRenderTest    # renders one frame of a real level → level.png
+./gradlew trace -Dtrace.check=traces                                          # 21 levels × 1200 frames
+./gradlew trace -Dengine=gloom2 -Dtrace.check=traces/gloom2 -Dtrace.ticks=600  # the gloom2.s variant
+./gradlew trace -Dtrace.check=traces -Dtrace.only=map1_3 -Dtrace.dump=true      # dump the diverging frame
 ```
 
-Each one prints `TOUT OK` or writes a demonstration PNG/WAV. `./gradlew tasks --group verification`
-lists them all.
+Both print `TOUT OK`, or the first diverging frame with the part that differs. Before the old
+engine was removed, both engines also agreed over 6,000 frames per level with two other input
+seeds; those runs exercised every monster, both bosses, the soul suck, doors, rotating polygons,
+powerups, death and the level exit. `./gradlew medTest` renders the MED player to `med1.wav`.
 
 ---
 
@@ -235,11 +237,13 @@ lists them all.
 
 | directory | contents |
 |---|---|
-| `src/gloom/` | the engine: `Mem`, `M68k`, `Render`, `Objects`, `Player`, `Map`, `Events`, `Sfx`, `KitAudio`… |
+| `src/gloom/engine/` | the engine: `World`, `Actors`, `Players`, `Collision`, `Renderer`, `Sound`… |
+| `src/gloom/res/` | the game's file formats: maps, anims, IFF pictures, tables |
+| `src/gloom/` | asset reading (`Assets`) and audio (`KitAudio`) |
 | `src/gloom/host/` | the host layer: entry point and audio (LWJGL), HUD, menus, sequencer |
 | `kit/gloom/kit/` | the bridge to the studio kit's display: game thread, frame conversion, pad → controls |
-| `src/gloom/data/` | the asm's `.data` sections: precomputed tables, `objinfo` |
-| `src/gloom/tools/` | the verification harnesses |
+| `src/gloom/tools/` | the golden-trace tool and the MED test |
+| `traces/` | the golden traces |
 | `android/` | the Android module (compiles `../src` and `../kit` as is) |
 | `src/gloom/boot/` | plugging the disks found by amiga-port-kit into the engine (`DiskSet` → `Assets`) |
 | `src/gloom/data/incbin/` | `gloom.s`'s compile-time `incbin`s (tables, built-in sprites) |
@@ -257,7 +261,7 @@ lists them all.
 
 The package holds the executable, the JRE and the jars — **not the game data** (see below). On
 first run the studio's launcher finds the disks (`<app>/adf`, `~/.amiga-ports/gloom/adf`…) or offers to
-import or download them.
+import them.
 
 Ready-made binaries are on the
 [releases page](https://github.com/guillaumemonet/gloom-java/releases).
@@ -280,7 +284,7 @@ This project requires original game files, such as Amiga ADF disk images, to run
 
 Users must obtain and provide their own game files from a legally authorized source. Before downloading or using this engine, users are required to confirm that they possess a legally obtained copy of the original game.
 
-The game reads the two **Gloom Deluxe** floppy images and offers to download them from [Amiga Museum](https://amigamuseum.emu-france.info) on first run, doing nothing without the user's consent. Neither the repository, the PC package nor the APK contains the game data; only `gloom.s`'s compile-time `incbin`s (tables, built-in sprites), which are part of the sources, are versioned.
+The game reads the two original **Gloom Deluxe** floppy images (SPS IPF dumps) that the user provides; it downloads nothing. Neither the repository, the PC package nor the APK contains the game data; only `gloom.s`'s compile-time `incbin`s (tables, built-in sprites), which are part of the sources, are versioned.
 
 Eloane Studio does not host, distribute, or provide unauthorized copies of copyrighted game assets.
 

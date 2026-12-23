@@ -50,9 +50,9 @@ public final class Main {
             if (pressed && key == GLFW_KEY_ESCAPE) window.close();   // Échap : quitter, de partout
         });
 
-        gloom.Sfx.loadSamples();                        // charge les échantillons SFX (09)
+        gloom.engine.Sound.load();                        // charge les échantillons SFX (09)
         gloom.KitAudio audio = new gloom.KitAudio(fr.eloane.kit.audio.desktop.DesktopAudio.open()); // son du kit
-        gloom.Sfx.setSink(audio);
+        gloom.engine.Sound.setSink(audio);
         audio.playMusic(loadModule("sfxs/med1"));       // musique MED (jouée tout au long)
 
         Session session = new Session(link, W, H, audio, "PORTAGE JAVA - CLASSIC 2D");

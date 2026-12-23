@@ -1,9 +1,8 @@
 package gloom.host;
 
-import gloom.Defs;
-import gloom.Mem;
-import gloom.Objects;
-import gloom.data.Tables;
+import gloom.engine.Actors;
+import gloom.engine.Obj;
+import gloom.res.Tables;
 
 import java.util.Random;
 
@@ -26,7 +25,7 @@ public final class Gun {
     private static Anim anim;
     private static boolean tried;
     /** Taille de la flamme : hasard propre à l'affichage, pour ne pas toucher au RNG du jeu. */
-    private static final Random RND = new Random();
+    private static final Random RND = new Random(1);   // graine fixe : traces reproductibles
 
     private Gun() {
     }
@@ -44,24 +43,24 @@ public final class Gun {
      * Dessine l'arme dans la vue (fb de largeur {@code stride}, vue viewW×viewH en haut). {@code focal}
      * = F de la projection (Deluxe : largeur/2 = 160 en 320 de large).
      */
-    public static void draw(int fb, int stride, int viewW, int viewH, double focal, int player) {
-        if (player == 0 || !available()) return;
-        if (Mem.w(player + Defs.ob_hitpoints) <= 0) return;
-        if (Objects.gunFlash > 0) {
-            int w = Math.min(4, Math.max(0, Mem.w(player + Defs.ob_weapon)));
+    public static void draw(int[] fb, int stride, int viewW, int viewH, double focal, Obj player) {
+        if (player == null || !available()) return;
+        if (player.hitpoints <= 0) return;
+        if (Actors.gunFlash > 0) {
+            int w = Math.min(4, Math.max(0, (int) player.weapon));
             anim.project(fb, stride, viewW, viewH, focal, FLASH[w], 0, 76, 112, 256 + RND.nextInt(64), false);
             anim.project(fb, stride, viewW, viewH, focal, 1, 0, 112, 128, 256, false);
             return;
         }
         // balancement (L_004558) : phase = ob_bounce & 255, sinus de la table camrots (2e mot)
-        int ph = Mem.uw(player + Defs.ob_bounce) & 255;
+        int ph = player.bounce & 255;
         int bx = (sin(ph) * 25) >> 16;
         int by = (sin((ph * 2 + 32) & 255) * 7) >> 16;
-        boolean invisible = Mem.w(player + Defs.ob_invisible) != 0;
+        boolean invisible = player.invisible != 0;
         anim.project(fb, stride, viewW, viewH, focal, 0, bx, 112 - by, 128, 256, invisible);
     }
 
     private static int sin(int angle) {
-        return Mem.w(Tables.camrotsinc + angle * 8 + 2);
+        return Tables.sin(angle);
     }
 }

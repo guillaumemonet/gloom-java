@@ -1,12 +1,10 @@
 package gloom.host;
 
 import gloom.Assets;
-import gloom.Defs;
-import gloom.Iff;
-import gloom.Mem;
-import gloom.Player;
-import gloom.Render;
-import gloom.Vars;
+import gloom.engine.Obj;
+import gloom.engine.Players;
+import gloom.engine.World;
+import gloom.res.Picture;
 
 /**
  * Sous-système 10 + 06 — Flot de jeu : interprète le script (`misc/script`) qui enchaîne **écrans
@@ -29,7 +27,8 @@ public final class Game {
 
     private static final int IRELOAD = 5;
 
-    private int scriptBase, scriptat;
+    private byte[] script = new byte[0];
+    private int scriptat;
     private int width, height;
     private String currentTile = "1";
     private int p1health, p1lives, p1weapon, p1reload;
@@ -42,7 +41,7 @@ public final class Game {
     public String endReason = "";
     public String currentMap = "";
 
-    private Iff bg;                          // image de fond d'histoire (null = noir)
+    private Picture bg;                          // image de fond d'histoire (null = noir)
     private boolean darkBg;                  // dark_ : fond assombri (texte sur noir)
     private String storyText = "";
     private boolean prevFire;                // détection de front montant du feu
@@ -58,9 +57,13 @@ public final class Game {
      */
     public void boot(int w, int h, int skipCheckpoints) {
         width = w; height = h;
-        Render.setupFramebuffer(w, h);                  // framebuffer pour écrans d'histoire/menu
-        scriptBase = Assets.incbin("misc/script");
-        scriptat = scriptBase;
+        Screen.setup(w, h);                  // framebuffer pour écrans d'histoire/menu
+        try {
+            script = Assets.read("misc/script");
+        } catch (java.io.IOException e) {
+            script = new byte[0];
+        }
+        scriptat = 0;
         p1health = 0; p1lives = 5; p1weapon = 0; p1reload = IRELOAD;
         checkpointsPassed = 0;
         this.skipCheckpoints = skipCheckpoints;
@@ -76,7 +79,7 @@ public final class Game {
             else if (c == CMD_PICT) loadPic(fetchrest().trim());
             else if (c == CMD_TEXT) storyText = fetchrest().trim();
             else if (c == CMD_DARK) { darkBg = true; }
-            else if (c == CMD_LOOP) scriptat = scriptBase;
+            else if (c == CMD_LOOP) scriptat = 0;
             else if (c == CMD_REST) {                    // point de contrôle (début d'épisode)
                 fetchrest();
                 checkpointsPassed++;
@@ -96,11 +99,9 @@ public final class Game {
 
     private void loadPic(String name) {
         try {
-            int img = Assets.incbin("pics/" + name);
-            int pal = Assets.incbin("pics/" + name + ".pal");
-            bg = Iff.decode(img, pal);
+            bg = Picture.decode(Assets.read("pics/" + name), Assets.read("pics/" + name + ".pal"));
             darkBg = false;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | java.io.IOException e) {
             bg = null;                                   // image absente → fond noir
         }
     }
@@ -110,26 +111,26 @@ public final class Game {
         currentMap = map;
         scene = new LevelScene();
         scene.init(width, height, map, currentTile);
-        int p = scene.player;
-        Mem.ww(p + Defs.ob_lives, p1lives);
+        Obj p = scene.player;
+        p.lives = (short) p1lives;
         if (p1health == 0) { p1health = 25; p1reload = IRELOAD; }
-        Mem.ww(p + Defs.ob_hitpoints, p1health);
-        Mem.ww(p + Defs.ob_weapon, p1weapon);
-        Mem.wb(p + Defs.ob_reload, p1reload);
-        Player.resetplayer(p);
-        Mem.ww(Vars.p1x, Mem.w(p + Defs.ob_x));
-        Mem.ww(Vars.p1z, Mem.w(p + Defs.ob_z));
-        Mem.ww(Vars.p1r, Mem.w(p + Defs.ob_rot));
-        Mem.ww(Vars.finished, 0);
-        Mem.ww(Vars.finished2, 0);
+        p.hitpoints = (short) p1health;
+        p.weapon = (short) p1weapon;
+        p.reload = p1reload & 0xff;
+        Players.reset(p);
+        World.p1x = (short) p.xw();
+        World.p1z = (short) p.zw();
+        World.p1r = (short) p.rotw();
+        World.finished = 0;
+        World.finished2 = 0;
     }
 
     private void saveStats() {
-        int p = scene.player;
-        p1health = Mem.w(p + Defs.ob_hitpoints);
-        p1lives = Mem.w(p + Defs.ob_lives);
-        p1weapon = Mem.w(p + Defs.ob_weapon);
-        p1reload = Mem.b(p + Defs.ob_reload);
+        Obj p = scene.player;
+        p1health = p.hitpoints;
+        p1lives = p.lives;
+        p1weapon = p.weapon;
+        p1reload = (byte) p.reload;
     }
 
     /** mainloop : dispatch de `finished` à la fin d'un niveau. */
@@ -151,7 +152,7 @@ public final class Game {
             case PLAYING -> {
                 if (scene == null) return;
                 scene.tick();
-                int f = Mem.w(Vars.finished);
+                int f = World.finished;
                 if (f != 0) onFinished(f);
             }
             case STORY -> {
@@ -165,14 +166,14 @@ public final class Game {
     /** Rend la frame courante dans le framebuffer ($0RGB). */
     public void render() {
         switch (phase) {
-            case PLAYING -> { if (scene != null) { scene.renderFrame(); if (!Panel.available()) Hud.draw(Mem.l(Vars.cop), width, height, scene.player); } }
+            case PLAYING -> { if (scene != null) { scene.renderFrame(); if (!Panel.available()) Hud.draw(Screen.fb, width, height, scene.player); } }
             case STORY -> renderStory();
             case OVER -> renderOver();
         }
     }
 
     private void renderStory() {
-        int fb = Mem.l(Vars.cop);
+        int[] fb = Screen.fb;
         if (bg != null && !darkBg) bg.blitTo(fb, width, height);
         else fillBlack(fb);
         if (!storyText.isEmpty()) drawWrapped(fb, storyText, 0x0ff);   // texte d'histoire en cyan (cf. original)
@@ -180,18 +181,18 @@ public final class Game {
     }
 
     private void renderOver() {
-        int fb = Mem.l(Vars.cop);
+        int[] fb = Screen.fb;
         fillBlack(fb);
         Font.drawCenteredBig(fb, width, height, height / 2 - Font.CH * 2, endReason.toUpperCase(java.util.Locale.ROOT), 0xf00);
         Font.drawCenteredBig(fb, width, height, height / 2 + 8, "PRESS FIRE", 0xff0);
     }
 
-    private void fillBlack(int fb) {
-        for (int i = 0; i < width * height; i++) Mem.ww(fb + i * 2, 0);
+    private void fillBlack(int[] fb) {
+        java.util.Arrays.fill(fb, 0, width * height, 0);
     }
 
     /** Affiche un texte multi-ligne centré (découpe sur les mots, '\' = saut de ligne explicite). */
-    private void drawWrapped(int fb, String text, int color) {
+    private void drawWrapped(int[] fb, String text, int color) {
         java.util.List<String> lines = new java.util.ArrayList<>();
         int maxChars = width / Font.CW;
         for (String para : text.split("\\\\")) {
@@ -211,7 +212,7 @@ public final class Game {
 
     /** Redémarre une partie (depuis l'écran de fin). */
     public void restart() {
-        scriptat = scriptBase;
+        scriptat = 0;
         currentTile = "1"; bg = null; darkBg = false; storyText = "";
         p1health = 0; p1lives = 5; p1weapon = 0; p1reload = IRELOAD;
         checkpointsPassed = 0; skipCheckpoints = 0;
@@ -226,12 +227,12 @@ public final class Game {
     private int parseCommand() {
         int a0 = scriptat;
         while (true) {
-            int c = Mem.ub(a0++);
+            int c = sb(a0++);
             if (c == 0) { scriptat = a0 - 1; return -1; }
             if (c == 10) continue;
             if ((c & 31) == 0 || (c & 31) >= 27) { a0 = skipLine(a0); continue; }
             int d0 = (c & 31) + 96;
-            for (int i = 0; i < 3; i++) d0 = (d0 << 8) | ((Mem.ub(a0++) & 31) + 96);
+            for (int i = 0; i < 3; i++) d0 = (d0 << 8) | ((sb(a0++) & 31) + 96);
             a0++;
             scriptat = a0;
             return d0;
@@ -240,18 +241,23 @@ public final class Game {
 
     private int skipLine(int a0) {
         int c;
-        while ((c = Mem.ub(a0++)) != 10 && c != 0) { }
+        while ((c = sb(a0++)) != 10 && c != 0) { }
         return a0;
     }
 
     private String fetchrest() {
         StringBuilder sb = new StringBuilder();
         int c;
-        while ((c = Mem.ub(scriptat++)) != 10 && c != 0) sb.append((char) c);
+        while ((c = sb(scriptat++)) != 10 && c != 0) sb.append((char) c);
         return sb.toString();
     }
 
     private static int cmd(String s) {
         return (s.charAt(0) << 24) | (s.charAt(1) << 16) | (s.charAt(2) << 8) | s.charAt(3);
+    }
+
+    /** Octet {@code i} du script (0 au-delà de la fin). */
+    private int sb(int i) {
+        return i >= 0 && i < script.length ? script[i] & 0xff : 0;
     }
 }

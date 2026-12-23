@@ -1,10 +1,7 @@
 package gloom.host;
 
 import gloom.Assets;
-import gloom.Iff;
-import gloom.Mem;
-import gloom.Render;
-import gloom.Vars;
+import gloom.res.Picture;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +26,7 @@ public final class Menu {
     }
 
     private int width, height;
-    private Iff title;
+    private Picture title;
     private int curr = 0;
     private boolean pUp, pDown, pFire;
     private final List<Entry> entries = new ArrayList<>();
@@ -44,10 +41,10 @@ public final class Menu {
     /** {@code withOptions} ajoute l'entrée OPTIONS (mode 3D ; le 2D Classic ne l'utilise pas). */
     public void init(int w, int h, boolean withOptions) {
         width = w; height = h;
-        Render.setupFramebuffer(w, h);
+        Screen.setup(w, h);
         try {
-            title = Iff.decode(Assets.incbin("title"), Assets.incbin("title.pal"));
-        } catch (RuntimeException e) { title = null; }
+            title = Picture.decode(Assets.read("title"), Assets.read("title.pal"));
+        } catch (RuntimeException | java.io.IOException e) { title = null; }
 
         // construit le menu : nouvelle partie, reprises déverrouillées, à propos, quitter.
         entries.clear();
@@ -78,9 +75,9 @@ public final class Menu {
     }
 
     public void render() {
-        int fb = Mem.l(Vars.cop);
+        int[] fb = Screen.fb;
         if (title != null) title.blitTo(fb, width, height);
-        else for (int i = 0; i < width * height; i++) Mem.ww(fb + i * 2, 0);
+        else java.util.Arrays.fill(fb, 0, width * height, 0);
         int lh = Font.BH + 2;                                // hauteur de ligne (grande fonte 8×10)
         int y = height - entries.size() * lh - 8;
         for (int i = 0; i < entries.size(); i++) {

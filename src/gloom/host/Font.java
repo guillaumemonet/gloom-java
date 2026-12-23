@@ -1,7 +1,6 @@
 package gloom.host;
 
 import gloom.Assets;
-import gloom.Mem;
 
 /**
  * Fontes AUTHENTIQUES de Gloom (misc/smallfont.bin 6×8, misc/bigfont.bin 8×10), décodées depuis
@@ -110,7 +109,7 @@ public final class Font {
         return (r << 8) | (g << 4) | b;
     }
 
-    private static void drawWith(Glyphs gf, int fb, int fbW, int fbH, int x, int y, String s, int color) {
+    private static void drawWith(Glyphs gf, int[] fb, int fbW, int fbH, int x, int y, String s, int color) {
         for (int i = 0; i < s.length(); i++) {
             int gi = glyphIndex(s.charAt(i), gf.glyph.length);
             if (gi >= 0 && gf.glyph[gi] != null) {
@@ -123,7 +122,7 @@ public final class Font {
                         if (idx == 0) continue;                // transparent
                         int pxx = x + gx;
                         if (pxx < 0 || pxx >= fbW) continue;
-                        Mem.ww(fb + (py * fbW + pxx) * 2, shade(color, gf.bright[idx]));
+                        fb[py * fbW + pxx] = shade(color, gf.bright[idx]) & 0xffff;
                     }
                 }
             }
@@ -137,7 +136,7 @@ public final class Font {
      * glyphes-icônes (40/41 barre de vie, 43 vie, 51-54 éclaboussures de sang) que le mapping
      * ASCII de printmess2 ne sait pas atteindre.
      */
-    public static void drawGlyph(int fb, int fbW, int fbH, int x, int y, int idx, int color) {
+    public static void drawGlyph(int[] fb, int fbW, int fbH, int x, int y, int idx, int color) {
         byte[] px = glyphOf(idx);
         if (px == null) return;
         for (int gy = 0; gy < SMALL.h; gy++) {
@@ -148,7 +147,7 @@ public final class Font {
                 if (i == 0) continue;                          // transparent
                 int pxx = x + gx;
                 if (pxx < 0 || pxx >= fbW) continue;
-                Mem.ww(fb + (py * fbW + pxx) * 2, shade(color, SMALL.bright[i]));
+                fb[py * fbW + pxx] = shade(color, SMALL.bright[i]) & 0xffff;
             }
         }
     }
@@ -176,20 +175,20 @@ public final class Font {
     }
 
     /** Petite fonte (6×8) — HUD, textes secondaires. */
-    public static void draw(int fb, int fbW, int fbH, int x, int y, String s, int color) {
+    public static void draw(int[] fb, int fbW, int fbH, int x, int y, String s, int color) {
         drawWith(SMALL, fb, fbW, fbH, x, y, s, color);
     }
 
     /** Grande fonte authentique 8×10 (menus, écrans d'histoire). */
-    public static void drawBig(int fb, int fbW, int fbH, int x, int y, String s, int color) {
+    public static void drawBig(int[] fb, int fbW, int fbH, int x, int y, String s, int color) {
         drawWith(BIG, fb, fbW, fbH, x, y, s, color);
     }
 
-    public static void drawCentered(int fb, int fbW, int fbH, int y, String s, int color) {
+    public static void drawCentered(int[] fb, int fbW, int fbH, int y, String s, int color) {
         draw(fb, fbW, fbH, (fbW - s.length() * SMALL.advance) / 2, y, s, color);
     }
 
-    public static void drawCenteredBig(int fb, int fbW, int fbH, int y, String s, int color) {
+    public static void drawCenteredBig(int[] fb, int fbW, int fbH, int y, String s, int color) {
         drawBig(fb, fbW, fbH, (fbW - s.length() * BIG.advance) / 2, y, s, color);
     }
 

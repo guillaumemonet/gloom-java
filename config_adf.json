@@ -7,22 +7,8 @@
         "format": "ADF",
         "localImport": true,
         "disks": [
-            { "id": "disk1", "label": "Gloom Deluxe - Disk 1 of 2", "volume": "gloomprog" },
-            { "id": "disk2", "label": "Gloom Deluxe - Disk 2 of 2", "volume": "gloomdata" }
-        ],
-        "download": {
-            "enabled": true,
-            "url": "https://amigamuseum.emu-france.info/",
-            "type": "external",
-            "description": "Amiga Museum : les deux disquettes de Gloom Deluxe (Guildhall, 1996), freeware depuis 2013",
-            "license": "freeware",
-            "sources": "https://github.com/earok/GloomAmiga",
-            "files": [
-                { "url": "https://amigamuseum.emu-france.info/)(Guildhall)(Disk%201%20of%202)%5b68020%5d.zip",
-                  "sha256": "0810806569e8e89f208cc14a92bf8c070e5467e81b87d2a88c3b7071636ff9ad" },
-                { "url": "https://amigamuseum.emu-france.info/)(Guildhall)(Disk%202%20of%202)%5b68020%5d.zip",
-                  "sha256": "56a848e601002c6f12d6d05f103aa5dee66e11a9e96bb4432fe4689e628c34e0" }
-            ]
-        }
+            { "id": "disk1", "label": "Gloom Deluxe - Disk 1 of 2", "sha256": ["7e26aa3010c76d02914d4ba5e39126856ac1f94cfca4d1bb5f00c2f99b5f00fc"], "volume": "gloomprog" },
+            { "id": "disk2", "label": "Gloom Deluxe - Disk 2 of 2", "sha256": ["b4cd54d0e0741542c3a1b34765a1e29108fcd35400925e3aa47449eb64f57836"], "volume": "gloomdata" }
+        ]
     }
 }

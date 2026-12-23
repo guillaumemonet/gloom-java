@@ -1,6 +1,7 @@
 package gloom;
 
 import fr.eloane.kit.adf.AdfEntry;
+import fr.eloane.kit.amiga.pack.CrunchMania;
 import fr.eloane.kit.data.DiskSet;
 import gloom.boot.Boot;
 
@@ -14,7 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Résolution des fichiers d'assets pour les directives incbin et les chargements à l'exécution.
+ * Lecture des fichiers du jeu : tables incluses à la compilation et données des disquettes.
  *
  * Trois sources, dans l'ordre :
  * <ol>
@@ -24,8 +25,7 @@ import java.util.Map;
  *       classpath.</li>
  *   <li><b>les disquettes Gloom Deluxe</b> ({@link DiskSet} du kit amiga-port-kit, cf. {@link Boot}) — source normale de
  *       toutes les données de jeu (maps, txts, objs, sfxs, pics, misc). Les fichiers compactés
- *       Crunch-Mania sont décompactés à la lecture ({@link #read}), sauf pour {@link Files#loadfile}
- *       qui reproduit lui-même le décompactage de l'original ({@link #readRaw}).</li>
+ *       Crunch-Mania sont décompactés à la lecture ({@link #read}) par le kit.</li>
  *   <li><b>un dossier</b> (mode développeur) — {@code -Dgloom.assets=chemin}, ex. le dépôt GloomAmiga.
  *       S'il est donné, il remplace les disquettes.</li>
  * </ol>
@@ -97,35 +97,13 @@ public final class Assets {
 
     // ------------------------------------------------------------------ API
 
-    /**
-     * incbin "path" : charge le fichier (décompacté) dans Mem à l'adresse courante d'allocation
-     * et renvoie cette adresse.
-     */
-    public static int incbin(String path) {
-        byte[] data;
-        try {
-            data = find(path);
-        } catch (IOException e) {
-            throw new IllegalStateException("incbin: erreur de lecture " + path, e);
-        }
-        if (data == null) {
-            String msg = "incbin introuvable: " + path + " (" + describe() + ")";
-            if (!lenient) throw new IllegalStateException(msg);
-            System.err.println("[Assets] AVERTISSEMENT " + msg);
-            return Mem.alloc(0);
-        }
-        data = Decrunch.unpack(data);
-        int addr = Mem.alloc(data.length);
-        Mem.load(addr, data);
-        return addr;
-    }
-
     /** Charge un fichier DÉCOMPACTÉ (chemin Amiga relatif, ex. "maps/com1_1"). */
     public static byte[] read(String path) throws IOException {
-        return Decrunch.unpack(readRaw(path));
+        byte[] d = readRaw(path);
+        return CrunchMania.is(d) ? CrunchMania.unpack(d) : d;
     }
 
-    /** Charge un fichier tel qu'il est stocké (éventuellement compacté) — pour {@link Files#loadfile}. */
+    /** Charge un fichier tel qu'il est stocké (éventuellement compacté Crunch-Mania). */
     public static byte[] readRaw(String path) throws IOException {
         byte[] d = find(path);
         if (d == null) throw new IOException("fichier introuvable: " + path + " (" + describe() + ")");

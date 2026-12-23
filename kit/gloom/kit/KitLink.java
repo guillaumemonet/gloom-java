@@ -4,7 +4,6 @@ import fr.eloane.kit.display.Button;
 import fr.eloane.kit.display.Geometry;
 import fr.eloane.kit.display.Pad;
 import fr.eloane.kit.display.ThreadedGame;
-import gloom.Mem;
 
 /**
  * Le pont entre le moteur et l'affichage de la bibliothèque commune des portages (amiga-port-kit),
@@ -47,7 +46,7 @@ public final class KitLink {
     private Pad pad = Pad.NONE;
     private volatile boolean back;
 
-    /** @param w @param h résolution interne du moteur (framebuffer {@code Vars.cop}) */
+    /** @param w @param h résolution interne du moteur (image {@code gloom.host.Screen}) */
     public KitLink(int w, int h) {
         this.w = w;
         this.h = h;
@@ -75,10 +74,10 @@ public final class KitLink {
         return true;
     }
 
-    /** Convertit le framebuffer $0RGB (à l'adresse Mem fbAddr) et le pose pour l'affichage. */
-    public void present(int fbAddr) {
+    /** Convertit l'image $0RGB et la pose pour l'affichage. */
+    public void present(int[] fb) {
         for (int i = 0; i < w * h; i++) {
-            rgb[i] = LUT[Mem.uw(fbAddr + i * 2) & 0x0fff];   // 1 lookup, 1 écriture / pixel
+            rgb[i] = LUT[fb[i] & 0x0fff];   // 1 lookup, 1 écriture / pixel
         }
         link.present(rgb, w, h);
     }

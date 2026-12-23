@@ -1,8 +1,7 @@
 package gloom.host;
 
-import gloom.Defs;
-import gloom.Mem;
-import gloom.Mess;
+import gloom.engine.Messages;
+import gloom.engine.Obj;
 
 import java.util.Locale;
 
@@ -53,7 +52,7 @@ public final class Panel {
     public static void reset() {
         ticker = "";
         pos = 0;
-        seenSeq = Mess.seq();
+        seenSeq = Messages.seq();
     }
 
     /**
@@ -61,9 +60,9 @@ public final class Panel {
      * $ac = longueur + 32) et fait avancer le défilement d'un caractère (L_000d8a : $ae++).
      */
     public static void tick() {
-        if (Mess.seq() != seenSeq) {
-            seenSeq = Mess.seq();
-            ticker = Mess.lastText().toLowerCase(Locale.ROOT);
+        if (Messages.seq() != seenSeq) {
+            seenSeq = Messages.seq();
+            ticker = Messages.lastText().toLowerCase(Locale.ROOT);
             pos = 1;
             end = ticker.length() + 32;
         } else if (pos != 0) {
@@ -73,7 +72,7 @@ public final class Panel {
     }
 
     /** Dessine le panneau dans les {@link #HEIGHT} dernières lignes du framebuffer (fb, W×H). */
-    public static void draw(int fb, int W, int H, int player) {
+    public static void draw(int[] fb, int W, int H, Obj player) {
         draw(fb, W, 0, H, player);
     }
 
@@ -81,36 +80,37 @@ public final class Panel {
      * Idem, panneau (320 de large) posé à partir de la colonne {@code x0} d'un framebuffer de pas
      * {@code stride} (surimpression Rebirth, centrée sur un écran plus large).
      */
-    public static void draw(int fb, int stride, int x0, int H, int player) {
+    public static void draw(int[] fb, int stride, int x0, int H, Obj player) {
         if (!available()) return;
         Panel.fb = fb; Panel.stride = stride; Panel.x0 = x0; Panel.y0 = H - HEIGHT; Panel.y1 = H;
         put(48, 0, 0);                                                // fond
-        if (player != 0) showstats(player);
+        if (player != null) showstats(player);
         if (pos != 0) drawTicker();
     }
 
     // cible du dessin en cours
-    private static int fb, stride, x0, y0, y1;
+    private static int[] fb;
+    private static int stride, x0, y0, y1;
 
     /** showstats Deluxe (L_000f20). */
-    private static void showstats(int p) {
+    private static void showstats(Obj p) {
         // vie : un trait de 2 px par point à partir de x=267, couleur 45 → 46 (x=287) → 47 (x=303)
-        int hp = Mem.w(p + Defs.ob_hitpoints);
+        int hp = p.hitpoints;
         for (int i = 0, x = 267, f = 45; i < hp; i++, x += 2) {
             if (x == 287 || x == 303) f++;
             put(f, x, 4);
         }
         // vies : icône 44, de x = 211 + 9×(6−n), pas de 9
-        int lives = Mem.w(p + Defs.ob_lives);
+        int lives = p.lives;
         for (int i = 0, x = 211 + 9 * (6 - lives); i < lives; i++, x += 9) put(44, x, 1);
         // arme : icône 39+arme répétée 6−reload fois (puissance), de x=55, pas de 11
-        int n = 5 - Mem.b(p + Defs.ob_reload);
+        int n = 5 - (byte) p.reload;
         if (n >= 0) {
-            int f = 39 + Mem.w(p + Defs.ob_weapon);
+            int f = 39 + p.weapon;
             for (int i = 0, x = 55; i <= n; i++, x += 11) put(f, x, 3);
         }
         // mega : d = (ob_mega>>5)&~1 plafonné à 50 ; traits 46 de x=53−d, pas de 2
-        int d = (Mem.uw(p + Defs.ob_mega) >> 5) & 0xfffe;
+        int d = ((p.mega & 0xffff) >> 5) & 0xfffe;
         if ((short) d > 0) {
             if (d > 50) d = 50;
             for (int i = 0, x = 53 - d; i < d / 2; i++, x += 2) put(46, x, 4);

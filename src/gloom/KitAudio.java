@@ -4,8 +4,6 @@ import fr.eloane.kit.audio.OctaMed;
 import fr.eloane.kit.audio.Paula;
 import fr.eloane.kit.audio.Speaker;
 
-import java.util.HashMap;
-import java.util.Map;
 
 /**
  * Son de Gloom sur le kit (kit-audio), commun au desktop, à Android et à la vue 3D (gloom-rebirth) :
@@ -31,8 +29,6 @@ public final class KitAudio implements AudioBackend {
     private final Speaker speaker;
     private final Paula sfx;
     private final int[] priority = new int[CHANNELS];
-    /** Échantillons déjà copiés hors de {@code Mem}, par adresse : [période][longueur-mots][PCM]. */
-    private final Map<Integer, byte[]> samples = new HashMap<>();
     private OctaMed music;
 
     public KitAudio(Speaker speaker) {
@@ -42,12 +38,12 @@ public final class KitAudio implements AudioBackend {
         speaker.pace(50);
     }
 
-    /** playsfx : échantillon Gloom en {@code Mem} ({@code sample}), volume 0-64, priorité. */
+    /** playsfx : échantillon Gloom, volume 0-64, priorité. */
     @Override
-    public void play(int sample, int vol, int pri) {
-        if (sample == 0) return;
-        byte[] pcm = samples.computeIfAbsent(sample, KitAudio::copy);
-        int period = Mem.uw(sample);
+    public void play(gloom.engine.Sound.Sample sample, int vol, int pri) {
+        if (sample == null) return;
+        byte[] pcm = sample.pcm;
+        int period = sample.period;
         if (pcm.length == 0 || period == 0) return;
         int chan = -1;
         for (int i = 0; i < CHANNELS && chan < 0; i++) {
@@ -59,13 +55,6 @@ public final class KitAudio implements AudioBackend {
         if (chan < 0) return;                                    // no-can-do!
         priority[chan] = pri;
         sfx.channel(chan).play(pcm, 0, pcm.length, period, vol);
-    }
-
-    private static byte[] copy(int sample) {
-        int bytes = Mem.uw(sample + 2) * 2;
-        byte[] pcm = new byte[bytes];
-        for (int i = 0; i < bytes; i++) pcm[i] = (byte) Mem.b(sample + 4 + i);
-        return pcm;
     }
 
     /** Démarre (ou remplace) la musique depuis un module MED brut ; sans effet si {@code null}. */

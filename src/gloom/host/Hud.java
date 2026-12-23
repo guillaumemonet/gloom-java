@@ -1,7 +1,6 @@
 package gloom.host;
 
-import gloom.Defs;
-import gloom.Mem;
+import gloom.engine.Obj;
 
 /**
  * Affichage tête haute en surimpression du framebuffer du jeu.
@@ -16,11 +15,11 @@ public final class Hud {
 
     private static final int SEGS = 25;          // points de vie max affichés (.hpdone : cap 25)
 
-    public static void draw(int fb, int fbW, int fbH, int player) {
-        if (player == 0) return;
-        int hp = Math.max(0, Mem.w(player + Defs.ob_hitpoints));
-        int lives = Mem.w(player + Defs.ob_lives);
-        int weapon = Mem.w(player + Defs.ob_weapon);
+    public static void draw(int[] fb, int fbW, int fbH, Obj player) {
+        if (player == null) return;
+        int hp = Math.max(0, player.hitpoints);
+        int lives = player.lives;
+        int weapon = player.weapon;
 
         // --- barre de vie (haut-gauche) : SEGS segments, plein jusqu'à hp ---
         int sw = 4, sh = 6, x0 = 6, y0 = 4;
@@ -52,27 +51,27 @@ public final class Hud {
     }
 
     /** Petite icône « vie » (silhouette de marine simplifiée). */
-    private static void lifeIcon(int fb, int fbW, int fbH, int x, int y) {
+    private static void lifeIcon(int[] fb, int fbW, int fbH, int x, int y) {
         fillRect(fb, fbW, fbH, x + 3, y, 3, 2, 0xfd9);          // tête
         fillRect(fb, fbW, fbH, x + 1, y + 2, 7, 4, 0x09c);      // torse
         fillRect(fb, fbW, fbH, x + 2, y + 6, 2, 2, 0x067);      // jambes
         fillRect(fb, fbW, fbH, x + 5, y + 6, 2, 2, 0x067);
     }
 
-    private static void fillRect(int fb, int fbW, int fbH, int x, int y, int w, int h, int color) {
+    private static void fillRect(int[] fb, int fbW, int fbH, int x, int y, int w, int h, int color) {
         for (int yy = Math.max(0, y); yy < Math.min(fbH, y + h); yy++) {
             for (int xx = Math.max(0, x); xx < Math.min(fbW, x + w); xx++) {
-                Mem.ww(fb + (yy * fbW + xx) * 2, color);
+                fb[yy * fbW + xx] = color;
             }
         }
     }
 
-    private static void frame(int fb, int fbW, int fbH, int x, int y, int w, int h, int color) {
+    private static void frame(int[] fb, int fbW, int fbH, int x, int y, int w, int h, int color) {
         for (int xx = x; xx < x + w; xx++) { px(fb, fbW, fbH, xx, y, color); px(fb, fbW, fbH, xx, y + h - 1, color); }
         for (int yy = y; yy < y + h; yy++) { px(fb, fbW, fbH, x, yy, color); px(fb, fbW, fbH, x + w - 1, yy, color); }
     }
 
-    private static void px(int fb, int fbW, int fbH, int x, int y, int color) {
-        if (x >= 0 && x < fbW && y >= 0 && y < fbH) Mem.ww(fb + (y * fbW + x) * 2, color);
+    private static void px(int[] fb, int fbW, int fbH, int x, int y, int color) {
+        if (x >= 0 && x < fbW && y >= 0 && y < fbH) fb[y * fbW + x] = color;
     }
 }
