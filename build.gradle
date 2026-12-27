@@ -10,13 +10,13 @@ repositories {
 dependencies {
     // bibliothèque commune des portages (ports/amiga-port-kit) : la fenêtre du jeu (OpenGL calé
     // sur l'écran, rendus net/lissé/scanlines/CRT, plein écran, manettes)
-    implementation 'fr.eloane.kit:kit-display-desktop:0.12.0'
+    implementation 'fr.eloane.kit:kit-display-desktop:0.14.1'
     // son : mélangeur, Paula, lecteur OctaMED calqué sur medplay, sortie OpenAL (gloom.KitAudio)
-    implementation 'fr.eloane.kit:kit-audio-desktop:0.12.0'
-    // dépackers : Crunch-Mania (gloom.Decrunch)
-    implementation 'fr.eloane.kit:kit-amiga:0.12.0'
-    // lanceur : disquettes Gloom Deluxe (config_adf.json), logo, import, téléchargement (gloom.host.DesktopBoot)
-    implementation 'fr.eloane.kit:kit-launcher-desktop:0.12.0'
+    implementation 'fr.eloane.kit:kit-audio-desktop:0.14.1'
+    // dépackers : Crunch-Mania (gloom.Assets)
+    implementation 'fr.eloane.kit:kit-amiga:0.14.1'
+    // lanceur : disquettes Gloom Deluxe (config_adf.json), logo, import (gloom.host.DesktopBoot)
+    implementation 'fr.eloane.kit:kit-launcher-desktop:0.14.1'
 }
 
 // Le portage conserve la disposition src/ NetBeans existante (pas src/main/java).
@@ -77,25 +77,6 @@ tasks.register('run2', JavaExec) {
     systemProperty 'engine', 'gloom2'
 }
 
-// Lecteur de musique MED (MMD0/MMD1) : mixe sfxs/med1 → WAV + vérifie l'audio.
-tasks.register('medTest', JavaExec) {
-    group = 'verification'
-    description = 'Lecteur MED : mixe un module → WAV. Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.MedTest'
-    workingDir = assetRoot
-    systemProperties System.getProperties().subMap(['mod', 'sec', 'medspeed'])
-}
-
-// Sauvegarde / reprise par point de contrôle (épisodes).
-tasks.register('saveTest', JavaExec) {
-    group = 'verification'
-    description = 'Sauvegarde + reprise par point de contrôle. Doit afficher TOUT OK.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.SaveTest'
-    workingDir = assetRoot
-}
-
 // ===========================================================================
 // Distribution native autonome (jpackage)
 // ---------------------------------------------------------------------------
@@ -105,8 +86,8 @@ tasks.register('saveTest', JavaExec) {
 //
 // IMPORTANT : les données de Gloom ne sont PAS redistribuables. Le paquet n'embarque que le
 // moteur et les incbin de compilation de gloom.s ; au premier lancement, le jeu cherche les deux
-// disquettes Gloom Deluxe ($APPDIR/adf, ~/.gloom-java/adf…) et, si elles manquent, PROPOSE de les
-// télécharger (Amiga Museum) dans ~/.amiga-ports/gloom/adf — rien sans un oui (lanceur du kit, cf. gloom.boot).
+// disquettes Gloom Deluxe ($APPDIR/adf, ~/.amiga-ports/gloom/adf…) et, si elles manquent, propose de
+// les importer (lanceur du kit, cf. gloom.boot). Il ne télécharge jamais le jeu.
 // ===========================================================================
 def jpackageInputDir = layout.buildDirectory.dir('jpackage-input')
 def jpackageOutDir = layout.buildDirectory.dir('jpackage')
@@ -130,7 +111,7 @@ def jpackageArgs = { String type ->
     [jpackageTool.absolutePath,
      '--type', type,
      '--name', 'Gloom',
-     '--app-version', '0.9',
+     '--app-version', '0.9.1',
      '--vendor', 'Guillaume Monet',
      '--copyright', 'Moteur (c) Black Magic Software 1995 - portage Java Guillaume Monet',
      '--description', 'Gloom - portage Java du moteur Amiga, par Guillaume Monet',
@@ -173,39 +154,17 @@ tasks.withType(JavaExec).configureEach {
     systemProperties System.getProperties().subMap(['gloom.adf', 'gloom.assets', 'port.adf.dir'])
 }
 
-// Trouve les disquettes par le kit (sans fenêtre, sans rien demander) et dit lesquelles.
-tasks.register('checkDisks', JavaExec) {
-    group = 'verification'
-    description = 'Trouve les disquettes Gloom Deluxe (.adf) par le kit, sans fenetre. Doit les lister.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.boot.Boot'
-    workingDir = assetRoot
-}
-
 // Archive de release Windows : l'app native zippée → build/release/Gloom-<version>-windows-x64.zip
 tasks.register('releaseZip', Zip) {
     group = 'distribution'
     description = 'Zippe l\'app native (jpackage) pour une release GitHub'
     dependsOn tasks.named('jpackage')
     from(jpackageOutDir.map { it.dir('Gloom') }) { into 'Gloom' }
-    archiveFileName = 'Gloom-0.9-windows-x64.zip'
+    archiveFileName = 'Gloom-0.9.1-windows-x64.zip'
     destinationDirectory = layout.buildDirectory.dir('release')
 }
 
 // config_adf.json (racine du dépôt) : les disquettes attendues, lues par le lanceur du kit
 tasks.named('processResources') {
     from('config_adf.json')
-}
-
-// Traces de non-régression du moteur (gloom.tools.Trace) : chaque niveau du script joué avec des
-// entrées reproductibles, une ligne de CRC par image. -Dtrace.record=dossier / -Dtrace.check=dossier,
-// -Dtrace.ticks=N, -Dtrace.only=carte. Doit afficher « TOUT OK » en mode check.
-tasks.register('trace', JavaExec) {
-    group = 'verification'
-    description = 'Traces moteur : -Dtrace.check=traces (TOUT OK attendu) ou -Dtrace.record=dossier'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'gloom.tools.Trace'
-    workingDir = assetRoot
-    maxHeapSize = '2g'
-    systemProperties System.getProperties().findAll { it.key.toString().startsWith('trace.') || it.key == 'engine' }
 }

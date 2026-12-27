@@ -5,7 +5,7 @@ build/
 # Sorties générées par les harnais de test (PNG de rendu, WAV de musique)
 *.png
 # ... sauf les captures du README, elles sont versionnees (pas de commentaire en fin de ligne ici)
-!docs/img/*.png
+!docs/screenshots/*.png
 *.wav
 
 # IDE / éditeurs
@@ -27,3 +27,18 @@ replay_pid*
 
 # Android : chemin du SDK propre a la machine
 local.properties
+
+# Signature Android
+android/keystore.properties
+*.jks
+*.keystore
+
+# Données du jeu d'origine : jamais versionnées (elles restent dans ../adf, ../extracted)
+*.adf
+*.adz
+*.dms
+*.ipf
+*.lha
+*.lzx
+adf/
+extracted/

@@ -19,8 +19,8 @@ android {
         applicationId 'gloom.android'
         minSdk 34                 // le moteur appelle InputStream.readAllBytes (API 33), String.formatted et Stream.toList (API 34)
         targetSdk 36
-        versionCode 6
-        versionName '0.9'
+        versionCode 7
+        versionName '0.9.1'
     }
 
     compileOptions {
@@ -65,9 +65,9 @@ android {
 dependencies {
     // bibliothèque commune des portages : écran de jeu (OpenGL ES, rendus), pad tactile habillé,
     // manettes, écran « Options » en jeu
-    implementation 'fr.eloane.kit:kit-display-android:0.12.0'
-    implementation 'fr.eloane.kit:kit-audio-android:0.12.0'      // son (gloom.KitAudio) : AudioTrack
-    implementation 'fr.eloane.kit:kit-amiga:0.12.0'              // Crunch-Mania (gloom.Decrunch)
+    implementation 'fr.eloane.kit:kit-display-android:0.14.1'
+    implementation 'fr.eloane.kit:kit-audio-android:0.14.1'      // son (gloom.KitAudio) : AudioTrack
+    implementation 'fr.eloane.kit:kit-amiga:0.14.1'              // Crunch-Mania (gloom.Assets)
 }
 
 /** Copie config_adf.json (racine du dépôt) dans les assets, où le lanceur du kit le lit. */
