@@ -22,8 +22,8 @@ Une vue 3D temps réel du même jeu, avec lumières dynamiques et ombres, est un
 |:---:|:---:|
 | ![Écran titre](docs/screenshots/ecran-titre.png) | ![Écran d'histoire](docs/screenshots/ecran-histoire.png) |
 | L'écran titre | Un écran d'histoire entre deux niveaux |
-| ![En jeu](docs/screenshots/classic-2d.png) | ![Tir](docs/screenshots/classic-hud.png) |
-| En jeu, avec le panneau de Gloom Deluxe | Un tir |
+| ![En jeu](docs/screenshots/classic-2d.png) | ![Android](docs/screenshots/android.png) |
+| En jeu, avec le panneau de Gloom Deluxe | Android : la manette tactile Amiga 1200 |
 
 *Ces images sont tirées de ce portage en fonctionnement. Le nom, le titre, les graphismes et tous les éléments
 d'origine de Gloom restent la propriété de leurs auteurs et ayants droit respectifs.*

@@ -22,8 +22,8 @@ A real-time 3D view of the same game, with dynamic lights and shadows, is a sepa
 |:---:|:---:|
 | ![Title screen](docs/screenshots/ecran-titre.png) | ![Story screen](docs/screenshots/ecran-histoire.png) |
 | The title screen | A story screen between two levels |
-| ![In game](docs/screenshots/classic-2d.png) | ![Firing](docs/screenshots/classic-hud.png) |
-| In game, with the Gloom Deluxe panel | Firing |
+| ![In game](docs/screenshots/classic-2d.png) | ![Android](docs/screenshots/android.png) |
+| In game, with the Gloom Deluxe panel | Android: the Amiga 1200 touch pad |
 
 *These pictures are taken from this port running. The Gloom name, title, graphics and all original assets remain
 the property of their respective authors and rights holders.*
