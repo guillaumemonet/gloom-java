@@ -168,8 +168,33 @@ public final class Players {
         a.eyey = -32;
         a.logic = Logic.PLAYERDEAD;
         a.delay = 63;
+        if (World.gametype == 2) {                       // combat : l'autre gagne la manche
+            Obj o = other(a);
+            o.collwith = 0;
+            o.colltype = 0;
+            Messages.message(o, "winner!");
+            a.lives = (short) (a.lives - 1);
+            a.update = -1;
+            Messages.message(a, "loser!");
+            return;
+        }
         a.lives = (short) (a.lives - 1);
         a.update = -1;
+        if (World.gametype == 1) {                       // à deux : les vies sont communes
+            Obj o = other(a);
+            if (a.lives != 0) {
+                o.lives = a.lives;
+                o.update = -1;
+            } else if (o.lives == 0) {
+                Messages.message(o, "game over");
+                Messages.message(a, "game over");
+            }
+        }
+    }
+
+    /** getother : l'autre joueur. */
+    static Obj other(Obj a) {
+        return a == World.player1 ? World.player2 : World.player1;
     }
 
     /** playerdead : attend, puis réapparition ou fin de partie. */
@@ -177,12 +202,19 @@ public final class Players {
         getControls(a);
         a.delay = (short) (a.delay - 1);
         if (a.delay > 0) return;
+        if (World.gametype == 2) {                       // combat : fin de manche, les deux s'effacent
+            World.finished2 = 4;
+            a.pixsizeadd = 1;
+            a.logic = Logic.RTS;
+            other(a).pixsizeadd = 1;
+            return;
+        }
         if (a.lives != 0) {
             a.logic = Logic.WAITRESTART;
             return;
         }
         a.logic = Logic.RTS;
-        World.finished = 2;
+        if (World.gametype == 0 || other(a).lives == 0) World.finished = 2;
     }
 
     /** waitrestart : au tir, réapparaît au point de départ avec l'arme qu'il avait. */
@@ -190,14 +222,15 @@ public final class Players {
         getControls(a);
         if (!Actors.fireButton(a)) return;
         short weapon = a.weapon;
-        ObjType.TYPES[0].copyTo(a);
+        boolean two = a == World.player2;
+        type(a).copyTo(a);
         a.colltype = 0;
         a.collwith = 0;
         a.delay = 75;
         a.logic = Logic.PLAYERLOGIC0;
-        a.xw(World.p1x);
-        a.zw(World.p1z);
-        a.rotw(World.p1r);
+        a.xw(two ? World.p2x : World.p1x);
+        a.zw(two ? World.p2z : World.p1z);
+        a.rotw(two ? World.p2r : World.p1r);
         a.weapon = weapon;
         a.bounce = 0;
         reset(a);
@@ -212,10 +245,16 @@ public final class Players {
             logic(a);
             return;
         }
-        a.colltype = ObjType.TYPES[0].colltype;
-        a.collwith = ObjType.TYPES[0].collwith;
+        ObjType t = type(a);
+        a.colltype = t.colltype;
+        a.collwith = Actors.playerCollwith(t, t.collwith);
         a.logic = Logic.PLAYER;
         logic(a);
+    }
+
+    /** Le type du joueur : celui du joueur 2 pour lui, sinon celui du joueur 1. */
+    private static ObjType type(Obj a) {
+        return ObjType.TYPES[World.gametype != 0 && a == World.player2 ? 1 : 0];
     }
 
     /** resetplayer : plus aucun bonus en cours. */
@@ -324,6 +363,7 @@ public final class Players {
         if (ev == 24) {
             World.finished2 = 3;
             a.pixsizeadd = 1;
+            if (World.gametype != 0) other(a).pixsizeadd = 2;   // l'autre joueur s'efface aussi
             Sound.play(Sound.teleport, 64, 10);
         }
         if (ev < 19) {

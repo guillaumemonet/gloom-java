@@ -23,6 +23,13 @@ public final class Rng {
         j = 24;
     }
 
+    /** Empreinte de l'état (vérification du jeu à deux : les deux machines doivent l'avoir égale). */
+    public int state() {
+        int h = j * 31 + k;
+        for (int v : table) h = h * 31 + v;
+        return h;
+    }
+
     /** Mot aléatoire 0..65535. */
     public int nextWord() {
         int v = table[--j];

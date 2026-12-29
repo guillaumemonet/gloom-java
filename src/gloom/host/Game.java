@@ -32,6 +32,13 @@ public final class Game {
     private int width, height;
     private String currentTile = "1";
     private int p1health, p1lives, p1weapon, p1reload;
+    private int p2health, p2lives, p2weapon, p2reload;
+    /** Type de partie (0 un joueur, 1 à deux, 2 combat) ; cette machine joue-t-elle le joueur 2. */
+    public int gametype;
+    public boolean second;
+    /** Combat : série (1 vaisseau, 2 tombeau gothique, 3 enfer) ; manche finie, carte suivante attendue. */
+    public int comSeries = 1;
+    public boolean needCombatMap;
     private int checkpointsPassed;           // nb de « rest_ » franchis (= épisodes terminés)
     private int skipCheckpoints;             // au boot : sauter les niveaux jusqu'à ce point de contrôle
 
@@ -109,8 +116,11 @@ public final class Game {
     /** scriptplay : charge un niveau et restaure les stats reportées du joueur. */
     private void loadLevel(String map) {
         currentMap = map;
+        World.gametype = gametype;
         scene = new LevelScene();
+        scene.second = second;
         scene.init(width, height, map, currentTile);
+        if (gametype != 0) { loadLevelTwo(); return; }
         Obj p = scene.player;
         p.lives = (short) p1lives;
         if (p1health == 0) { p1health = 25; p1reload = IRELOAD; }
@@ -125,6 +135,61 @@ public final class Game {
         World.finished2 = 0;
     }
 
+    /** À deux : vies, santé, arme des deux joueurs (le combat garde ceux de la table), compteurs à zéro. */
+    private void loadLevelTwo() {
+        Obj a = World.player1, b = World.player2;
+        if (b == null || b == World.BLOCKED) b = null;
+        a.lives = (short) p1lives;
+        if (gametype != 2) {
+            if (p1health == 0) { p1health = 25; p1reload = IRELOAD; }
+            a.hitpoints = (short) p1health; a.weapon = (short) p1weapon; a.reload = p1reload & 0xff;
+        }
+        Players.reset(a);
+        if (b != null) {
+            b.lives = (short) p2lives;
+            if (gametype != 2) {
+                if (p2health == 0) { p2health = 25; p2reload = IRELOAD; }
+                b.hitpoints = (short) p2health; b.weapon = (short) p2weapon; b.reload = p2reload & 0xff;
+            }
+            Players.reset(b);
+        }
+        World.p1x = (short) a.xw(); World.p1z = (short) a.zw(); World.p1r = (short) a.rotw();
+        if (b != null) { World.p2x = (short) b.xw(); World.p2z = (short) b.zw(); World.p2r = (short) b.rotw(); }
+        World.framecnt = 0;                         // les deux machines comptent leurs images ensemble
+        World.finished = 0;
+        World.finished2 = 0;
+    }
+
+    /** Partie à deux sur le réseau (gametype 1), depuis le point de contrôle choisi par le joueur 1. */
+    public void bootTwo(int w, int h, boolean second, int skipCheckpoints) {
+        gametype = 1;
+        this.second = second;
+        p2health = 0; p2lives = 5; p2weapon = 0; p2reload = IRELOAD;
+        boot(w, h, skipCheckpoints);
+    }
+
+    /** Combat à deux (gametype 2) : {@code wins} manches gagnantes ; la carte vient de {@link #combatRound}. */
+    public void bootCombat(int w, int h, boolean second, int series, int wins) {
+        width = w; height = h;
+        Screen.setup(w, h);
+        gametype = 2;
+        this.second = second;
+        comSeries = series;
+        p1lives = wins; p2lives = wins;
+        loadPic("combat");
+        needCombatMap = true;
+        phase = Phase.STORY;
+        storyText = "";
+    }
+
+    /** Manche de combat suivante sur la carte {@code map} (1 à 8) de la série choisie. */
+    public void combatRound(int map) {
+        needCombatMap = false;
+        currentTile = String.valueOf(comSeries);
+        loadLevel("com" + comSeries + "_" + map);
+        phase = Phase.PLAYING;
+    }
+
     private void saveStats() {
         Obj p = scene.player;
         p1health = p.hitpoints;
@@ -136,10 +201,43 @@ public final class Game {
     /** mainloop : dispatch de `finished` à la fin d'un niveau. */
     private void onFinished(int code) {
         code &= 127;
+        if (gametype != 0) { onFinishedTwo(code); return; }
         switch (code) {
             case 3 -> { saveStats(); scene = null; advance(); }    // stats AVANT de libérer la scène
             case 2 -> setOver("Game over");                        // mort
             case 1 -> setOver("Abandon");                          // quitter
+            default -> setOver("Partie terminée");
+        }
+    }
+
+    /** À deux : vies communes au niveau suivant ; combat : manche suivante ou vainqueur. */
+    private void onFinishedTwo(int code) {
+        Obj a = World.player1, b = World.player2;
+        switch (code) {
+            case 3 -> {
+                p1health = a.hitpoints; p1lives = a.lives; p1weapon = a.weapon; p1reload = (byte) a.reload;
+                p2health = b.hitpoints; p2lives = b.lives; p2weapon = b.weapon; p2reload = (byte) b.reload;
+                int l = Math.max(p1lives & 0xffff, p2lives & 0xffff);
+                p1lives = l; p2lives = l;
+                scene = null;
+                advance();
+            }
+            case 4 -> {
+                p1lives = a.lives;
+                p2lives = b.lives;
+                scene = null;
+                if (p1lives == 0 || p2lives == 0) {
+                    boolean iLost = second ? p2lives == 0 : p1lives == 0;
+                    loadPic("combat");
+                    setOver(iLost ? "player loses combat game!" : "player wins combat game!");
+                } else {
+                    loadPic("combat");
+                    needCombatMap = true;
+                    phase = Phase.STORY;
+                }
+            }
+            case 2 -> setOver("Game over");
+            case 1 -> setOver("Abandon");
             default -> setOver("Partie terminée");
         }
     }
@@ -156,11 +254,22 @@ public final class Game {
                 if (f != 0) onFinished(f);
             }
             case STORY -> {
+                if (gametype == 2) return;                         // combat : la carte vient du réseau
                 if (fire && !prevFire) advance();                  // front montant → écran suivant
                 prevFire = fire;
             }
             case OVER -> { }
         }
+    }
+
+    /** À deux : passe l'écran d'histoire quand les deux joueurs ont appuyé (rendez-vous du réseau). */
+    public void storyAdvance() {
+        if (phase == Phase.STORY && gametype != 2) advance();
+    }
+
+    /** Partie terminée par la fin de la liaison (l'autre joueur est parti). */
+    public void abort(String why) {
+        setOver(why);
     }
 
     /** Rend la frame courante dans le framebuffer ($0RGB). */
@@ -182,7 +291,8 @@ public final class Game {
 
     private void renderOver() {
         int[] fb = Screen.fb;
-        fillBlack(fb);
+        if (gametype == 2 && bg != null) bg.blitTo(fb, width, height);
+        else fillBlack(fb);
         Font.drawCenteredBig(fb, width, height, height / 2 - Font.CH * 2, endReason.toUpperCase(java.util.Locale.ROOT), 0xf00);
         Font.drawCenteredBig(fb, width, height, height / 2 + 8, "PRESS FIRE", 0xff0);
     }

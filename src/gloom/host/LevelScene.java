@@ -13,6 +13,8 @@ public final class LevelScene {
 
     /** Le joueur (la caméra). */
     public Obj player;
+    /** À deux sur le réseau : cette machine joue le joueur 2 (sa caméra est la sienne). */
+    public boolean second;
     public int width, height;
     /** Hauteur de la vue 3D : height, ou height − 16 quand le panneau Deluxe occupe le bas. */
     public int viewHeight;
@@ -25,6 +27,7 @@ public final class LevelScene {
         renderer = new Renderer(Screen.setup(w, h), w, h, viewHeight);
         Panel.reset();
         player = World.start(mapName, tile);
+        if (second && World.player2 != null && World.player2 != World.BLOCKED) player = World.player2;
     }
 
     /** L'image : {@code width × height} mots $0RGB. */
@@ -50,7 +53,8 @@ public final class LevelScene {
     public void tick() {
         if (World.tick()) {
             Panel.tick();                                            // défileur de messages (Deluxe)
-            if (World.player1 != null) player = World.player1;
+            Obj me = second ? World.player2 : World.player1;
+            if (me != null && me != World.BLOCKED) player = me;
         }
     }
 }

@@ -10,13 +10,14 @@ repositories {
 dependencies {
     // bibliothèque commune des portages (ports/amiga-port-kit) : la fenêtre du jeu (OpenGL calé
     // sur l'écran, rendus net/lissé/scanlines/CRT, plein écran, manettes)
-    implementation 'fr.eloane.kit:kit-display-desktop:0.14.1'
+    implementation 'fr.eloane.kit:kit-display-desktop:1.1.1'
     // son : mélangeur, Paula, lecteur OctaMED calqué sur medplay, sortie OpenAL (gloom.KitAudio)
-    implementation 'fr.eloane.kit:kit-audio-desktop:0.14.1'
+    implementation 'fr.eloane.kit:kit-audio-desktop:1.1.1'
     // dépackers : Crunch-Mania (gloom.Assets)
-    implementation 'fr.eloane.kit:kit-amiga:0.14.1'
+    implementation 'fr.eloane.kit:kit-amiga:1.1.1'
+    implementation 'fr.eloane.kit:kit-net:1.1.1'                // jeu à deux sur le réseau local (câble série)
     // lanceur : disquettes Gloom Deluxe (config_adf.json), logo, import (gloom.host.DesktopBoot)
-    implementation 'fr.eloane.kit:kit-launcher-desktop:0.14.1'
+    implementation 'fr.eloane.kit:kit-launcher-desktop:1.1.1'
 }
 
 // Le portage conserve la disposition src/ NetBeans existante (pas src/main/java).
@@ -111,7 +112,7 @@ def jpackageArgs = { String type ->
     [jpackageTool.absolutePath,
      '--type', type,
      '--name', 'Gloom',
-     '--app-version', '0.9.1',
+     '--app-version', '0.10',
      '--vendor', 'Guillaume Monet',
      '--copyright', 'Moteur (c) Black Magic Software 1995 - portage Java Guillaume Monet',
      '--description', 'Gloom - portage Java du moteur Amiga, par Guillaume Monet',
@@ -152,6 +153,8 @@ tasks.register('jpackageInstaller', Exec) {
 // ~/.gloom-java/adf) ou, en mode développeur, un dossier (-Dgloom.assets=../GloomAmiga).
 tasks.withType(JavaExec).configureEach {
     systemProperties System.getProperties().subMap(['gloom.adf', 'gloom.assets', 'port.adf.dir'])
+    // jeu à deux sans joueur, pour les essais : -Dgloom.net=host|join, -Dgloom.net.mode=coop|combat…
+    systemProperties System.getProperties().findAll { it.key.toString().startsWith('gloom.net') }
 }
 
 // Archive de release Windows : l'app native zippée → build/release/Gloom-<version>-windows-x64.zip
@@ -160,7 +163,7 @@ tasks.register('releaseZip', Zip) {
     description = 'Zippe l\'app native (jpackage) pour une release GitHub'
     dependsOn tasks.named('jpackage')
     from(jpackageOutDir.map { it.dir('Gloom') }) { into 'Gloom' }
-    archiveFileName = 'Gloom-0.9.1-windows-x64.zip'
+    archiveFileName = 'Gloom-0.10-windows-x64.zip'
     destinationDirectory = layout.buildDirectory.dir('release')
 }
 

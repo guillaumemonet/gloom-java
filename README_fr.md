@@ -113,6 +113,20 @@ Pouce droit : FIRE, qui valide aussi les menus, et les deux boutons de pas de c�
 le bouton Retour. OPTIONS ouvre les options pendant la partie, qui attend : rendu, thème, taille, opacité et
 vibration. Une manette marche comme sur PC et masque le pad tactile.
 
+### À deux
+
+Sur l'Amiga, deux joueurs reliaient leurs machines par un câble série. Ici, le câble est le réseau local
+(Wi-Fi de la maison ou Ethernet), sur PC et Android, et les deux sortes de parties sont là : **TWO PLAYER
+GAME** (ensemble à travers les niveaux, vies mises en commun entre les niveaux) et **TWO PLAYER COMBAT** (un
+duel sur les cartes de combat : séries vaisseau, tombeau gothique ou enfer, de 2 à 9 vies).
+
+Un joueur choisit **HOST GAME - PLAYER 1** et attend ; l'autre choisit **JOIN GAME - PLAYER 2** et le trouve
+tout seul. Le joueur 1 choisit alors la partie (et le niveau d'où reprendre, ou la série et les vies du
+combat) ; chacun voit la partie par ses propres yeux. Les deux machines doivent avoir la même version du jeu.
+La première fois, Windows peut demander sur la machine du joueur 1 s'il laisse Gloom utiliser le réseau :
+répondre oui pour les réseaux privés. La liaison n'est pas chiffrée : jouer sur un réseau de confiance.
+Select (ou Retour sur Android) quitte la partie pour les deux joueurs.
+
 ### Affichage
 
 L'écran **Options** du lanceur (cliquer sur « Options » ou appuyer sur O pendant le logo) choisit fenêtre ou plein
@@ -164,7 +178,7 @@ Les traces et leurs outils sont rangés avec les outils de développement, hors 
 
 ## Différences connues
 
-- le mode à deux joueurs par liaison série et sa messagerie ne sont pas portés ;
+- à deux, on joue par le réseau local au lieu du câble série (pas d'appel par modem, pas de messagerie), et l'écran partagé à deux sur une seule machine n'est pas repris ;
 - le mini-jeu Defender (`combatok`) n'est pas porté ;
 - la musique ne s'estompe pas entre deux niveaux (`fadevol`) ;
 - l'original coupe la musique au début d'une partie ; le portage la garde, et les bruitages ont leurs propres

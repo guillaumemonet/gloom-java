@@ -111,6 +111,20 @@ thumb: FIRE, which also confirms the menus, and the two strafe buttons. MENU ste
 OPTIONS opens the options during the game, which waits: rendering, theme, size, opacity and vibration. A gamepad
 works as on PC and hides the touch pad.
 
+### Two players
+
+On the Amiga, two players linked their machines with a serial cable. Here the cable is the local network
+(home Wi-Fi or Ethernet), on PC and Android, and the two kinds of game are there: **TWO PLAYER GAME**
+(together through the levels, lives shared between levels) and **TWO PLAYER COMBAT** (a duel on the combat
+maps: space hulk, gothic tomb or hell series, from 2 to 9 lives).
+
+One player chooses **HOST GAME - PLAYER 1** and waits; the other chooses **JOIN GAME - PLAYER 2** and finds
+them by themselves. Player 1 then chooses the game (and the level to continue from, or the combat series and
+lives); each player sees the game through their own eyes. Both machines need the same version of the game.
+The first time, Windows may ask on player 1's machine whether to let Gloom use the network: say yes for
+private networks. The link is not encrypted: play on a network you trust. Select (or Back on Android) leaves
+the game for both players.
+
 ### Display
 
 The **Options** screen of the launcher (click "Options" or press O while the logo is shown) chooses window or full
@@ -161,7 +175,7 @@ The traces and their tools are kept with the development tools, outside this rep
 
 ## Known differences
 
-- the 2-player mode over a serial link and its chat are not ported;
+- two players play over the local network instead of the serial cable (no modem dialling, no chat), and the split screen for two players on one machine is not ported;
 - the Defender mini-game (`combatok`) is not ported;
 - the music does not fade out between levels (`fadevol`);
 - the original stops the music when a game starts; the port keeps it playing, and the sound effects get their own

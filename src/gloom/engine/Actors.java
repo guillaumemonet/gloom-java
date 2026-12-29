@@ -82,6 +82,7 @@ public final class Actors {
         a.rotw(m.s16(o + 6));
         o += 8;
         t.copyTo(a);
+        if (t.slot != ObjType.Slot.DUMMY) a.collwith = playerCollwith(t, a.collwith);
         a.invisible = (short) (a.blood < 0 ? -1 : 0);
         calcvecs(a);
         int maxw = a.shape.maxw & 0xffff;
@@ -452,7 +453,7 @@ public final class Actors {
     private static void baldySkip(Obj a) {
         int d0 = (short) (aim(a) - a.rotw());
         if (d0 > 32 || d0 < -32) { baldyToNorm(a); return; }
-        Obj p = World.player1;
+        Obj p = pickPlayer(a);
         a.washit = p;
         if (!touching(a, p)) { monsterNew(a); return; }
         a.logic = Logic.BALDYPUNCH;
@@ -461,7 +462,7 @@ public final class Actors {
     }
 
     private static void baldyPunch(Obj a) {
-        Obj p = World.player1;
+        Obj p = pickPlayer(a);
         if (!touching(a, p)) {
             a.frame = 0;
             baldyToNorm(a);
@@ -741,7 +742,7 @@ public final class Actors {
 
     private static void hurtDeath(Obj a) {
         if (World.sucking != null) return;
-        Obj p = World.player1;
+        Obj p = pickPlayer(a);
         if (p == null || p.logic != Logic.PLAYER) return;
         World.sucking = p;
         World.sucker = a;
@@ -792,9 +793,35 @@ public final class Actors {
         b.color = (short) ((rndw() & 1) != 0 ? 0x0f0 : 0x0ff);
     }
 
+    /**
+     * Collisions d'un joueur (p1_ob_collwith / p2_ob_collwith) : à deux, 4 pour les deux joueurs
+     * ensemble, 6 et 5 en combat (les valeurs de la table) ; à un joueur, la table, inchangée.
+     */
+    static short playerCollwith(ObjType t, short table) {
+        return World.gametype == 1 ? 4 : table;
+    }
+
+    /**
+     * pickplayer : le joueur visé par un monstre. À un joueur, le joueur 1 ; à deux, le plus proche
+     * des deux joueurs vivants (le joueur 2 à égalité, comme l'original).
+     */
+    static Obj pickPlayer(Obj a) {
+        Obj p1 = World.player1;
+        if (World.gametype == 0) return p1;
+        Obj p2 = World.player2;
+        if (p1 == null || p2 == null || p2 == World.BLOCKED) return p1 != null ? p1 : p2;
+        if (p1.hitpoints == 0) return p2;
+        if (p2.hitpoints == 0) return p1;
+        int dx = (short) (a.xw() - p1.xw()), dz = (short) (a.zw() - p1.zw());
+        long d0 = (dx * dx + dz * dz) & 0xffffffffL;
+        int ex = (short) (a.xw() - p2.xw()), ez = (short) (a.zw() - p2.zw());
+        long d1 = (ex * ex + ez * ez) & 0xffffffffL;
+        return d0 < d1 ? p1 : p2;
+    }
+
     /** pickcalc : angle vers le joueur (imprécis s'il est invisible). */
     static int aim(Obj a) {
-        Obj p = World.player1;
+        Obj p = pickPlayer(a);
         if (p == null) return a.rotw() & 0xff;
         int dx = (short) (p.xw() - a.xw());
         int dz = (short) (p.zw() - a.zw());
@@ -804,7 +831,7 @@ public final class Actors {
     }
 
     private static int distSqToPlayer(Obj a) {
-        Obj p = World.player1;
+        Obj p = pickPlayer(a);
         if (p == null) return Integer.MAX_VALUE;
         int d0 = (short) (a.xw() - p.xw());
         int d1 = (short) (a.zw() - p.zw());
@@ -909,7 +936,7 @@ public final class Actors {
         if (a.delay > 0) return;
         rnddelay(a);
         a.logic = a.oldlogic;
-        Obj p = World.player1;
+        Obj p = pickPlayer(a);
         if (p == null) return;
         int d0 = aim(a);
         int d1 = (short) ((p.rotw() & 255) - d0);

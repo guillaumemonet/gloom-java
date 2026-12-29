@@ -53,8 +53,13 @@ public final class World {
     /** Tête de mort qui aspire l'âme d'un joueur, le joueur aspiré, et l'angle d'aspiration (-1 = aucun). */
     public static Obj sucking, sucker;
     public static int suckAngle = -1;
-    /** Point de réapparition du joueur. */
-    public static short p1x, p1z, p1r;
+    /** Points de réapparition des joueurs 1 et 2. */
+    public static short p1x, p1z, p1r, p2x, p2z, p2r;
+    /**
+     * Type de partie (gametype) : 0 un joueur, 1 deux joueurs ensemble, 2 combat à deux. À deux, la
+     * carte fait apparaître le joueur 2 et les monstres visent le joueur le plus proche.
+     */
+    public static int gametype;
     /** Objet qui a déclenché l'événement en cours. */
     public static Obj eventobj;
     static boolean doorsfxflag;
@@ -83,6 +88,12 @@ public final class World {
         p1x = (short) p.xw();
         p1z = (short) p.zw();
         p1r = (short) p.rotw();
+        Obj q = player2;
+        if (gametype != 0 && q != null) {
+            p2x = (short) q.xw();
+            p2z = (short) q.zw();
+            p2r = (short) q.rotw();
+        }
         return p;
     }
 
@@ -119,7 +130,7 @@ public final class World {
         Palettes.build();
 
         player1 = null;
-        player2 = BLOCKED;
+        player2 = gametype == 0 ? BLOCKED : null;
         execEvent(1);
     }
 

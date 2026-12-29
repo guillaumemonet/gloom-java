@@ -9,14 +9,16 @@ import java.util.List;
 /**
  * Écran-titre / menu (sous-système 06 : dointro/initmenu/selmenu de gloom.s).
  *
- * Affiche l'image titre (IFF) et une liste d'options navigable. Version mono-joueur : les options
- * liées au 2 joueurs / lien série / Defender sont omises (hors périmètre). « CONTINUE FROM <épisode> »
- * apparaît pour chaque point de contrôle déverrouillé (cf. {@link Progress}). Rendu côté hôte.
+ * Affiche l'image titre (IFF) et une liste d'options navigable. Les parties à deux (ensemble ou en
+ * combat) passent par le réseau local, à la place du câble série de l'original ; l'écran partagé sur
+ * une seule machine n'est pas repris. « CONTINUE FROM <épisode> » apparaît pour chaque point de
+ * contrôle déverrouillé (cf. {@link Progress}). {@link #initList} sert aux petits menus (liaison,
+ * menu des joueurs reliés). Rendu côté hôte.
  */
 public final class Menu {
 
     /** Action choisie par l'utilisateur. */
-    public enum Action { NONE, NEW_GAME, CONTINUE, ABOUT, OPTIONS, EXIT }
+    public enum Action { NONE, NEW_GAME, CONTINUE, TWO_PLAYER, COMBAT, ABOUT, OPTIONS, EXIT, ITEM }
 
     private static final class Entry {
         final String label; final Action action; final int checkpoint;
@@ -33,6 +35,8 @@ public final class Menu {
 
     public Action selectedAction = Action.NONE;   // action validée
     public int selectedCheckpoint = 0;            // point de contrôle pour CONTINUE
+    public int selectedIndex = -1;                // entrée choisie (menus de {@link #initList})
+    private String header = "";                   // ligne au-dessus des entrées (menus de liste)
 
     public void init(int w, int h) {
         init(w, h, false);
@@ -49,6 +53,8 @@ public final class Menu {
         // construit le menu : nouvelle partie, reprises déverrouillées, à propos, quitter.
         entries.clear();
         entries.add(new Entry("ONE PLAYER GAME", Action.NEW_GAME, 0));
+        entries.add(new Entry("TWO PLAYER GAME", Action.TWO_PLAYER, 0));
+        entries.add(new Entry("TWO PLAYER COMBAT", Action.COMBAT, 0));
         List<String> labels = Progress.labels();
         int unlocked = Progress.loadUnlocked();
         for (int i = 1; i <= unlocked && i <= labels.size(); i++) {
@@ -58,8 +64,32 @@ public final class Menu {
         entries.add(new Entry("ABOUT GLOOM", Action.ABOUT, 0));
         entries.add(new Entry("EXIT GLOOM", Action.EXIT, 0));
 
-        selectedAction = Action.NONE; selectedCheckpoint = 0;
+        selectedAction = Action.NONE; selectedCheckpoint = 0; selectedIndex = -1; header = "";
         curr = 0; pUp = pDown = pFire = true;   // ignore les touches déjà tenues
+    }
+
+    /** Petit menu sur l'image titre : {@code header} (peut être vide) puis les entrées ; voir {@link #selectedIndex}. */
+    public void initList(int w, int h, String header, String... labels) {
+        init(w, h, false);
+        entries.clear();
+        for (int i = 0; i < labels.length; i++) entries.add(new Entry(labels[i], Action.ITEM, i));
+        this.header = header;
+    }
+
+    /** Remplace le texte d'une entrée (compteur de vies du combat). */
+    public void relabel(int i, String label) {
+        Entry e = entries.get(i);
+        entries.set(i, new Entry(label, e.action, e.checkpoint));
+    }
+
+    /** Entrée sélectionnée. */
+    public int current() {
+        return curr;
+    }
+
+    /** Ligne au-dessus des entrées (message d'attente ou d'erreur). */
+    public void header(String s) {
+        header = s;
     }
 
     /** Navigation (fronts montants) ; valide l'option sur appui-feu. */
@@ -70,6 +100,7 @@ public final class Menu {
         if (fire && !pFire) {
             selectedAction = entries.get(curr).action;
             selectedCheckpoint = entries.get(curr).checkpoint;
+            if (selectedAction == Action.ITEM) selectedIndex = curr;
         }
         pUp = up; pDown = down; pFire = fire;
     }
@@ -80,6 +111,7 @@ public final class Menu {
         else java.util.Arrays.fill(fb, 0, width * height, 0);
         int lh = Font.BH + 2;                                // hauteur de ligne (grande fonte 8×10)
         int y = height - entries.size() * lh - 8;
+        if (!header.isEmpty()) Font.drawCenteredBig(fb, width, height, y - lh - 4, header, 0xff0);
         for (int i = 0; i < entries.size(); i++) {
             String s = (i == curr ? "> " : "  ") + entries.get(i).label;
             // couleurs d'origine : texte violet (sélection plus claire), comme l'écran-titre Gloom

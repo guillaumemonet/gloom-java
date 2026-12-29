@@ -106,7 +106,11 @@ public final class GloomActivity extends Activity {
             a.playMusic(loadModule("sfxs/med1"));
             audio = a;
             a.pause(!resumed);                           // activité déjà en pause : silence
-            new Session(link, W, H, a, "PORTAGE JAVA - ANDROID").run();
+            Session session = new Session(link, W, H, a, "PORTAGE JAVA - ANDROID");
+            session.playerName = android.os.Build.MODEL;
+            // jeu à deux : le Wi-Fi ne laisse passer la recherche (multicast) que si on la tient
+            session.multicast = () -> new fr.eloane.kit.net.android.MulticastHold(this);
+            session.run();
             Sound.setSink(null);
             a.shutdown();
             audio = null;
